@@ -267,6 +267,65 @@ class TestInvarianceAndDeterminism(unittest.TestCase):
         self.assertEqual(meta.tree_layouts, (packed.layout,))
         self.assertEqual(meta.determinism_mode, DeterminismMode.READOUT)
 
+    def test_request_determinism_mode_override_and_real_qwen3_5_tree(self) -> None:
+        model, adapter, coord = _build("cpu", "causal", seed=51)
+        req_full = DecisionTreeRequest(
+            shared_state=SharedState(content="det trunk"),
+            branches=tuple(
+                DecisionBranch(branch_id=f"b{i}", schema=_schema(), rendered_suffix=s)
+                for i, s in enumerate(["opt branch 1", "opt branch 2"])
+            ),
+            determinism_mode=DeterminismMode.FULL,
+        )
+        spec = coord.build_request_spec(req_full)
+        self.assertEqual(spec.determinism_mode, DeterminismMode.FULL)
+        resp = coord.decide_tree(req_full)
+        self.assertEqual(len(resp.results), 2)
+
+        # Real HuggingFace Qwen3_5TextModel end-to-end tree packing vs separate parity
+        try:
+            from transformers.models.qwen3_5.configuration_qwen3_5 import Qwen3_5TextConfig
+            from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
+        except ImportError:
+            return
+
+        device = "cuda" if CUDA_AVAILABLE else "cpu"
+        torch.manual_seed(71)
+        q_cfg = Qwen3_5TextConfig(
+            vocab_size=128,
+            hidden_size=128,
+            intermediate_size=256,
+            num_hidden_layers=4,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            head_dim=32,
+            linear_num_key_heads=2,
+            linear_num_value_heads=4,
+            linear_key_head_dim=32,
+            linear_value_head_dim=32,
+            layer_types=["linear_attention", "linear_attention", "linear_attention", "full_attention"],
+            partial_rotary_factor=0.25,
+            rope_parameters={
+                "rope_type": "default",
+                "rope_theta": 10000000,
+                "partial_rotary_factor": 0.25,
+                "mrope_interleaved": True,
+                "mrope_section": [2, 1, 1],
+            },
+        )
+        q_model = Qwen3_5TextModel(q_cfg).to(device=device, dtype=torch.float32).eval()
+        rw = torch.randn(255, 128, device=device, dtype=torch.float32) * 0.05
+        for attn_mode in ("noncausal_full_attention", "causal"):
+            q_adp = DecisionModelAdapter(q_model, readout_weight=rw, attention_mode=attn_mode)
+            c_pack = DecisionServingCoordinator(q_adp, tokenizer=_tokenizer, enable_tree_packing=True)
+            c_sep = DecisionServingCoordinator(q_adp, tokenizer=_tokenizer, enable_tree_packing=False)
+            tree_req = _request("real qwen3_5 shared state", ["branch alpha", "branch beta longer", "branch gamma"])
+            r_pack = c_pack.decide_tree(tree_req)
+            r_sep = c_sep.decide_tree(tree_req)
+            for a, b in zip(r_pack.results, r_sep.results):
+                for k in a.probs:
+                    self.assertLess(abs(a.probs[k] - b.probs[k]), 1e-5)
+
 
 if __name__ == "__main__":
     unittest.main()

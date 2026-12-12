@@ -1,29 +1,12 @@
 """Track 7: ``SharedTrunkBlockDiagonalAttention`` — tree-packed attention.
 
-Computes attention on the packed ``[Trunk | Branch_1 | ... | Branch_M]``
-layout with strict branch isolation:
-
-- branch-``b`` query rows attend ONLY trunk tiles + own-branch tiles
-  (inter-branch off-diagonal KV tiles carry zero compute);
-- trunk query rows attend trunk tiles only (their outputs feed nothing but
-  the shared trunk continuation — branch readouts depend on trunk K/V, not
-  trunk attention outputs, in the sharing regime below ``shared_trunk_max_layer``);
-- trunk KV tiles are shared by all branches (single physical copy);
-- GQA head mapping and causal masking use logical (tree-restarted) RoPE
-  positions, so outputs are invariant to sibling permutation/insertion.
-
-``forward_block`` restricts both queries and keys to an explicit row set —
-used by the ``noncausal_full_attention`` serving path where layers at/after
-``first_full_attn_layer`` materialize per-branch ``[trunk | branch_b]``
-blocks (trunk rows recomputed per block for exact bidirectional visibility).
-
-The Triton kernel iterates KV tiles in a fixed order (trunk first, then the
-own branch) at ``BLOCK_N = 64`` with fp32 online-softmax statistics —
-deterministic and independent of batch composition.
+100% CUDA-Graph compatible when ``device_layout`` (from
+``prepare_device_tree_layout``) is supplied before capture.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Sequence, Tuple
 
 import torch
@@ -42,7 +25,9 @@ except Exception:  # pragma: no cover
     TRITON_AVAILABLE = False
 
 __all__ = [
+    "DeviceTreeLayout",
     "SharedTrunkBlockDiagonalAttention",
+    "prepare_device_tree_layout",
     "reference_shared_trunk_block_diagonal_attention",
     "TRITON_AVAILABLE",
 ]
@@ -59,6 +44,38 @@ def _layout_tensors(layout: TreeBranchLayout):
     return total, branch_of, layout.logical_rope_positions()
 
 
+@dataclass(frozen=True)
+class DeviceTreeLayout:
+    """Pre-allocated GPU index tensors for CUDAGraph-safe tree attention."""
+
+    total_tokens: int
+    trunk_len: int
+    row_branch: Tensor
+    row_pos: Tensor
+    branch_starts: Tensor
+    branch_ends: Tensor
+
+
+def prepare_device_tree_layout(
+    layout: TreeBranchLayout,
+    device: torch.device | str = "cuda",
+) -> DeviceTreeLayout:
+    """Materialize tree layout metadata on ``device`` once outside CUDAGraph capture."""
+    total, branch_of, positions = _layout_tensors(layout)
+    return DeviceTreeLayout(
+        total_tokens=total,
+        trunk_len=layout.trunk_len,
+        row_branch=torch.tensor(branch_of, device=device, dtype=torch.int32),
+        row_pos=torch.tensor(positions, device=device, dtype=torch.int32),
+        branch_starts=torch.tensor(
+            [s for s, _ in layout.branch_phys_ranges], device=device, dtype=torch.int32
+        ),
+        branch_ends=torch.tensor(
+            [e for _, e in layout.branch_phys_ranges], device=device, dtype=torch.int32
+        ),
+    )
+
+
 def reference_shared_trunk_block_diagonal_attention(
     q: Tensor,
     k: Tensor,
@@ -68,7 +85,7 @@ def reference_shared_trunk_block_diagonal_attention(
     bidirectional: bool = False,
     sm_scale: float | None = None,
 ) -> Tensor:
-    """Pure PyTorch oracle (masked softmax in fp32)."""
+    """Pure PyTorch oracle (vectorized masked softmax in fp32)."""
     total, branch_of, positions = _layout_tensors(layout)
     n_tok, h_q, d = q.shape
     _, h_kv, _ = k.shape
@@ -79,23 +96,19 @@ def reference_shared_trunk_block_diagonal_attention(
     rep = h_q // h_kv
     scale = sm_scale if sm_scale is not None else 1.0 / (d**0.5)
 
-    allowed = torch.zeros(n_tok, n_tok, dtype=torch.bool, device=q.device)
-    for i in range(n_tok):
-        bi = branch_of[i]
-        for j in range(n_tok):
-            bj = branch_of[j]
-            if bi == -1:
-                ok = bj == -1
-            else:
-                ok = bj == -1 or bj == bi
-            if ok and (bidirectional or positions[j] <= positions[i]):
-                allowed[i, j] = True
+    branch_t = torch.tensor(branch_of, device=q.device, dtype=torch.long)
+    bi = branch_t[:, None]
+    bj = branch_t[None, :]
+    allowed = torch.where(bi == -1, bj == -1, (bj == -1) | (bj == bi))
+    if not bidirectional:
+        pos_t = torch.tensor(positions, device=q.device, dtype=torch.long)
+        allowed = allowed & (pos_t[None, :] <= pos_t[:, None])
 
     k_rep = k.repeat_interleave(rep, dim=1) if rep > 1 else k
     v_rep = v.repeat_interleave(rep, dim=1) if rep > 1 else v
     q32, k32, v32 = q.float(), k_rep.float(), v_rep.float()
     scores = torch.einsum("thd,shd->hts", q32, k32) * scale
-    scores = scores.masked_fill(~allowed, float("-inf"))
+    scores = scores.masked_fill(~allowed.unsqueeze(0), float("-inf"))
     probs = torch.softmax(scores, dim=-1)
     out = torch.einsum("hts,shd->thd", probs, v32)
     return out.to(q.dtype)
@@ -123,7 +136,7 @@ if TRITON_AVAILABLE:
         BLOCK_N: tl.constexpr,
         BLOCK_D: tl.constexpr,
     ) -> None:
-        pid = tl.program_id(0)  # t * H_Q + h
+        pid = tl.program_id(0)
         t_q = pid // H_Q
         h = pid % H_Q
         h_kv = h // GQA_REP
@@ -138,7 +151,7 @@ if TRITON_AVAILABLE:
         l_i = 0.0
         acc = tl.zeros([BLOCK_D], dtype=tl.float32)
 
-        # --- Pass 1: trunk tiles (visible to every query row). ---
+        # Pass 1: trunk tiles (visible to every query row).
         for n0 in range(0, TRUNK_LEN, BLOCK_N):
             offs_n = n0 + tl.arange(0, BLOCK_N)
             mask_n = offs_n < TRUNK_LEN
@@ -146,11 +159,10 @@ if TRITON_AVAILABLE:
                 vis = mask_n
             else:
                 vis = mask_n & (tl.load(ROW_POS_ptr + tl.where(mask_n, offs_n, 0)) <= pos_q)
-            # Trunk causal masking: only needed for trunk query rows; branch
-            # rows always see the whole trunk (logical positions restart above).
             k_tile = tl.load(
                 K_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
-                mask=vis[:, None] & mask_d[None, :], other=0.0,
+                mask=vis[:, None] & mask_d[None, :],
+                other=0.0,
             ).to(tl.float32)
             scores = tl.sum(k_tile * q[None, :], axis=1) * sm_scale
             scores = tl.where(vis, scores, -1.0e30)
@@ -160,12 +172,13 @@ if TRITON_AVAILABLE:
             l_i = l_i * alpha + tl.sum(p, axis=0)
             v_tile = tl.load(
                 V_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
-                mask=vis[:, None] & mask_d[None, :], other=0.0,
+                mask=vis[:, None] & mask_d[None, :],
+                other=0.0,
             ).to(tl.float32)
             acc = acc * alpha + tl.sum(p[:, None] * v_tile, axis=0)
             m_i = m_new
 
-        # --- Pass 2: own branch tiles (skipped for trunk query rows). ---
+        # Pass 2: own branch tiles (skipped for trunk query rows).
         if branch_q >= 0:
             b_start = tl.load(BRANCH_STARTS_ptr + branch_q)
             b_end = tl.load(BRANCH_ENDS_ptr + branch_q)
@@ -179,7 +192,8 @@ if TRITON_AVAILABLE:
                     vis = mask_n & (pos_n <= pos_q)
                 k_tile = tl.load(
                     K_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
-                    mask=vis[:, None] & mask_d[None, :], other=0.0,
+                    mask=vis[:, None] & mask_d[None, :],
+                    other=0.0,
                 ).to(tl.float32)
                 scores = tl.sum(k_tile * q[None, :], axis=1) * sm_scale
                 scores = tl.where(vis, scores, -1.0e30)
@@ -189,7 +203,8 @@ if TRITON_AVAILABLE:
                 l_i = l_i * alpha + tl.sum(p, axis=0)
                 v_tile = tl.load(
                     V_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
-                    mask=vis[:, None] & mask_d[None, :], other=0.0,
+                    mask=vis[:, None] & mask_d[None, :],
+                    other=0.0,
                 ).to(tl.float32)
                 acc = acc * alpha + tl.sum(p[:, None] * v_tile, axis=0)
                 m_i = m_new
@@ -222,13 +237,18 @@ class SharedTrunkBlockDiagonalAttention:
         q: Tensor,
         k: Tensor,
         v: Tensor,
-        layout: TreeBranchLayout,
+        layout: TreeBranchLayout | None = None,
         *,
         bidirectional: bool = False,
         sm_scale: float | None = None,
+        device_layout: DeviceTreeLayout | None = None,
     ) -> Tensor:
         if self._prefer_triton(q.device):
-            return self._triton_forward(q, k, v, layout, bidirectional, sm_scale)
+            return self._triton_forward(
+                q, k, v, layout, bidirectional, sm_scale, device_layout=device_layout
+            )
+        if layout is None:
+            raise ValueError("layout is required on the non-Triton reference path.")
         return reference_shared_trunk_block_diagonal_attention(
             q, k, v, layout, bidirectional=bidirectional, sm_scale=sm_scale
         )
@@ -238,51 +258,54 @@ class SharedTrunkBlockDiagonalAttention:
         q: Tensor,
         k: Tensor,
         v: Tensor,
-        rows: Sequence[int],
+        rows: Sequence[int] | Tensor,
         *,
         bidirectional: bool = True,
         sm_scale: float | None = None,
     ) -> Tensor:
-        """Attention restricted to one explicit row block (queries AND keys).
-
-        Used by the noncausal serving path for per-branch
-        ``[trunk | branch_b]`` blocks where trunk rows legitimately attend the
-        branch too. Returns outputs only for ``rows`` (in row order).
-        """
-        idx = torch.as_tensor(list(rows), dtype=torch.long, device=q.device)
+        """Attention restricted to one explicit row block (dispatches to Triton on CUDA)."""
+        if isinstance(rows, Tensor):
+            idx = rows.to(device=q.device, dtype=torch.long)
+            n_rows = int(idx.shape[0])
+        else:
+            row_list = list(rows)
+            idx = torch.as_tensor(row_list, dtype=torch.long, device=q.device)
+            n_rows = len(row_list)
         sub_layout = TreeBranchLayout(
             request_id="block",
             trunk_phys_start=0,
             trunk_len=0,
-            branch_phys_ranges=((0, len(rows)),),
-            branch_readout_phys_indices=(len(rows) - 1,) if rows else (),
+            branch_phys_ranges=((0, n_rows),),
+            branch_readout_phys_indices=(n_rows - 1,) if n_rows else (),
         )
-        # Rows are already gathered contiguously; treat as one bidirectional block.
-        return reference_shared_trunk_block_diagonal_attention(
+        return self.forward(
             q[idx], k[idx], v[idx], sub_layout, bidirectional=bidirectional, sm_scale=sm_scale
         )
 
-    forward_native = reference_shared_trunk_block_diagonal_attention
+    forward_native = staticmethod(reference_shared_trunk_block_diagonal_attention)
 
     def _triton_forward(
         self,
         q: Tensor,
         k: Tensor,
         v: Tensor,
-        layout: TreeBranchLayout,
+        layout: TreeBranchLayout | None,
         bidirectional: bool,
         sm_scale: float | None,
+        *,
+        device_layout: DeviceTreeLayout | None = None,
     ) -> Tensor:
-        total, branch_of, positions = _layout_tensors(layout)
+        if device_layout is None:
+            if layout is None:
+                raise ValueError("Either layout or device_layout must be provided.")
+            device_layout = prepare_device_tree_layout(layout, device=q.device)
+
         n_tok, h_q, d = q.shape
+        if n_tok != device_layout.total_tokens:
+            raise ValueError("q/k/v rows must match device_layout.total_tokens.")
         _, h_kv, _ = k.shape
         rep = h_q // h_kv
         scale = sm_scale if sm_scale is not None else 1.0 / (d**0.5)
-        device = q.device
-        row_branch = torch.tensor(branch_of, device=device, dtype=torch.int32)
-        row_pos = torch.tensor(positions, device=device, dtype=torch.int32)
-        starts = torch.tensor([s for s, _ in layout.branch_phys_ranges], device=device, dtype=torch.int32)
-        ends = torch.tensor([e for _, e in layout.branch_phys_ranges], device=device, dtype=torch.int32)
 
         q_c, k_c, v_c = q.contiguous(), k.contiguous(), v.contiguous()
         out = torch.empty_like(q_c)
@@ -290,10 +313,23 @@ class SharedTrunkBlockDiagonalAttention:
         while block_d < d:
             block_d *= 2
         _tree_block_diag_attn_kernel[(n_tok * h_q,)](
-            q_c, k_c, v_c, out, row_branch, row_pos, starts, ends, scale,
-            layout.trunk_len,
-            D=d, H_Q=h_q, H_KV=h_kv, GQA_REP=rep,
-            BIDIRECTIONAL=bidirectional, BLOCK_N=64, BLOCK_D=block_d,
+            q_c,
+            k_c,
+            v_c,
+            out,
+            device_layout.row_branch,
+            device_layout.row_pos,
+            device_layout.branch_starts,
+            device_layout.branch_ends,
+            scale,
+            device_layout.trunk_len,
+            D=d,
+            H_Q=h_q,
+            H_KV=h_kv,
+            GQA_REP=rep,
+            BIDIRECTIONAL=bidirectional,
+            BLOCK_N=64,
+            BLOCK_D=block_d,
             num_warps=4,
         )
         return out

@@ -192,24 +192,47 @@ class TestBlockDiagonalAttention(unittest.TestCase):
 
     @unittest.skipUnless(CUDA_AVAILABLE, "requires CUDA")
     def test_triton_kernel_matches_reference(self) -> None:
-        from flashdecide_accel.ops.tree_attention import TRITON_AVAILABLE
+        from flashdecide_accel.ops.tree_attention import (
+            TRITON_AVAILABLE,
+            prepare_device_tree_layout,
+        )
 
         if not TRITON_AVAILABLE:
             self.skipTest("Triton unavailable")
         device = "cuda"
+        op = SharedTrunkBlockDiagonalAttention(use_triton=True)
         for layout in (_make_layout(200, [70, 130, 33]), _make_layout(64, [64, 1])):
             total = layout.branch_phys_ranges[-1][1]
             h_q, h_kv, d = 8, 2, 64
-            q, k, v = _qkv(total, h_q, h_kv, d, 59, device=device)
+            q, k, v = _qkv(total, h_q, d if False else h_kv, d, 59, device=device)
+            dev_layout = prepare_device_tree_layout(layout, device=device)
             for bidirectional in (False, True):
                 ref = reference_shared_trunk_block_diagonal_attention(
                     q, k, v, layout, bidirectional=bidirectional
                 )
-                tri = SharedTrunkBlockDiagonalAttention()(
-                    q, k, v, layout, bidirectional=bidirectional
-                )
+                tri = op(q, k, v, layout, bidirectional=bidirectional)
                 err = float((tri.float() - ref.float()).abs().max())
                 self.assertLess(err, 1e-5, f"layout total={total} bidir={bidirectional}: {err}")
+
+                # Verify 100% CUDAGraph capture & replay with preallocated DeviceTreeLayout
+                s = torch.cuda.Stream()
+                s.wait_stream(torch.cuda.current_stream())
+                with torch.cuda.stream(s):
+                    _ = op(q, k, v, bidirectional=bidirectional, device_layout=dev_layout)
+                torch.cuda.current_stream().wait_stream(s)
+                g = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(g):
+                    tri_g = op(q, k, v, bidirectional=bidirectional, device_layout=dev_layout)
+                g.replay()
+                self.assertLess(float((tri_g.float() - ref.float()).abs().max()), 1e-5)
+
+            # Also verify forward_block dispatches through Triton on CUDA
+            block_rows = list(range(layout.trunk_len)) + list(range(*layout.branch_phys_ranges[0]))
+            out_blk = op.forward_block(q, k, v, block_rows, bidirectional=True)
+            out_ref_blk = SharedTrunkBlockDiagonalAttention(use_triton=False).forward_block(
+                q, k, v, block_rows, bidirectional=True
+            )
+            self.assertLess(float((out_blk.float() - out_ref_blk.float()).abs().max()), 1e-5)
 
 
 @unittest.skipUnless(HAS_TORCH, "torch is required for determinism tests")

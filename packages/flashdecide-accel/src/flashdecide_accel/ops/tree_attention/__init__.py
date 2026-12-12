@@ -17,7 +17,9 @@ try:  # pragma: no cover - torch is a GPU-tier optional dependency
     )
     from .triton_tree_attn import (
         TRITON_AVAILABLE,
+        DeviceTreeLayout,
         SharedTrunkBlockDiagonalAttention,
+        prepare_device_tree_layout,
         reference_shared_trunk_block_diagonal_attention,
     )
 
@@ -29,6 +31,7 @@ except ImportError as exc:  # pragma: no cover
 
 __all__ = [
     "DETERMINISM_KV_TILE",
+    "DeviceTreeLayout",
     "PackedTreeBatch",
     "SharedTrunkBlockDiagonalAttention",
     "TRITON_AVAILABLE",
@@ -37,6 +40,7 @@ __all__ = [
     "deterministic_scope",
     "deterministic_tiled_attention",
     "pack_decision_tree_request",
+    "prepare_device_tree_layout",
     "reference_shared_trunk_block_diagonal_attention",
     "resolve_shared_trunk_max_layer",
     "TORCH_AVAILABLE",
