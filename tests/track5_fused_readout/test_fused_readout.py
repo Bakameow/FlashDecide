@@ -35,6 +35,8 @@ if HAS_TORCH:
         reference_fused_option_readout,
         reference_rmsnorm,
         reference_span_pool_readout,
+        tp_hidden_sharded_option_readout,
+        tp_vocab_sharded_option_readout,
     )
 
 CUDA_AVAILABLE = HAS_TORCH and torch.cuda.is_available()
@@ -221,6 +223,82 @@ class TestOpDispatch(unittest.TestCase):
         b = op(hidden, ids, weight, norm_w, temperatures=temps)
         self.assertTrue(torch.equal(a[0], b[0]) and torch.equal(a[1], b[1]))
 
+    def test_prenormed_none_norm_weight(self) -> None:
+        hidden, ids, weight, norm_w, temps = _make_case(8, 4, 128, 512, 91, torch.float32)
+        x_norm = reference_rmsnorm(hidden, norm_w, add_unit_offset=True)
+        op = FusedOptionReadoutOp(use_triton=False)
+        p_fused, l_fused = op(hidden, ids, weight, norm_w, norm_add_unit_offset=True, temperatures=temps)
+        p_pre, l_pre = op(x_norm, ids, weight, None, temperatures=temps)
+        self.assertLess(float((p_fused - p_pre).abs().max()), 1e-6)
+        valid = ids >= 0
+        self.assertLess(float((l_fused[valid] - l_pre[valid]).abs().max()), 1e-5)
+
+    def test_tp_vocab_and_hidden_sharding_tp2_tp4(self) -> None:
+        hidden, ids, weight, norm_w, temps = _make_case(10, 5, 128, 1024, 99, torch.float32)
+        p_single, l_single = reference_fused_option_readout(
+            hidden, ids, weight, norm_w, norm_add_unit_offset=True, temperatures=temps
+        )
+        valid = ids >= 0
+        for tp_size in (2, 4):
+            # 1. Vocab-sharded TP simulation
+            v_chunk = weight.shape[0] // tp_size
+            partial_logits: list[Tensor] = []
+            # Collect per-rank partial logits via simulated all_reduce
+            rank_partials: list[Tensor] = []
+            for rank in range(tp_size):
+                v_start = rank * v_chunk
+                v_end = v_start + v_chunk
+                w_shard = weight[v_start:v_end]
+                in_shard = (ids >= v_start) & (ids < v_end)
+                local_ids = torch.where(in_shard, ids - v_start, torch.full_like(ids, -1))
+                _, loc_raw = reference_fused_option_readout(
+                    hidden, local_ids, w_shard, norm_w, norm_add_unit_offset=True, temperatures=1.0
+                )
+                rank_partials.append(torch.where(in_shard, loc_raw, torch.zeros_like(loc_raw)))
+            summed = sum(rank_partials)
+            for rank in range(tp_size):
+                v_start = rank * v_chunk
+                v_end = v_start + v_chunk
+                p_tp, l_tp = tp_vocab_sharded_option_readout(
+                    hidden, ids, weight[v_start:v_end], norm_w,
+                    vocab_start=v_start, vocab_end=v_end, total_vocab_size=weight.shape[0],
+                    norm_add_unit_offset=True, temperatures=temps,
+                    all_reduce_fn=lambda _t, s=summed: s,
+                )
+                self.assertLess(float((p_tp - p_single).abs().max()), 1e-6)
+                self.assertLess(float((l_tp[valid] - l_single[valid]).abs().max()), 1e-5)
+
+            # 2. Hidden-sharded TP simulation
+            d_chunk = hidden.shape[1] // tp_size
+            sq_sum_total = sum(
+                hidden[:, r * d_chunk : (r + 1) * d_chunk].float().pow(2).sum(dim=-1, keepdim=True)
+                for r in range(tp_size)
+            )
+            rstd = torch.rsqrt(sq_sum_total / float(hidden.shape[1]) + 1e-6)
+            dot_partials = []
+            safe_ids = ids.clamp(min=0)
+            for r in range(tp_size):
+                sl = slice(r * d_chunk, (r + 1) * d_chunk)
+                x_s = (hidden[:, sl].float() * rstd) * (1.0 + norm_w[sl].float())
+                w_s = weight[:, sl].float()[safe_ids.reshape(-1)].view(10, 5, d_chunk)
+                dot_partials.append(torch.einsum("ncd,nd->nc", w_s, x_s))
+            dot_sum = sum(dot_partials)
+            calls = [sq_sum_total, dot_sum]
+            idx_box = [0]
+
+            def _mock_hidden_reduce(_t: Tensor) -> Tensor:
+                res = calls[idx_box[0]]
+                idx_box[0] += 1
+                return res
+
+            p_htp, l_htp = tp_hidden_sharded_option_readout(
+                hidden[:, :d_chunk], ids, weight[:, :d_chunk], norm_w[:d_chunk],
+                total_hidden_size=hidden.shape[1], norm_add_unit_offset=True,
+                temperatures=temps, all_reduce_fn=_mock_hidden_reduce,
+            )
+            self.assertLess(float((p_htp - p_single).abs().max()), 1e-6)
+            self.assertLess(float((l_htp[valid] - l_single[valid]).abs().max()), 1e-5)
+
 
 @unittest.skipUnless(
     HAS_TORCH and CUDA_AVAILABLE and TRITON_AVAILABLE,
@@ -304,6 +382,34 @@ class TestTritonKernels(unittest.TestCase):
         self.assertLess(float((probs - probs_ref).abs().max()), 1e-5)
         valid = tensors[1] >= 0
         self.assertLess(float((logits[valid] - logits_ref[valid]).abs().max()), 1e-4)
+
+    def test_triton_cudagraph_and_extreme_low_temp_mask(self) -> None:
+        device = "cuda"
+        op = FusedOptionReadoutOp(use_triton=True)
+        hidden, ids, weight, norm_w, _ = _make_case(8, 4, 2560, 255, 105, torch.bfloat16)
+        hidden, ids = hidden.to(device), ids.to(device)
+        weight, norm_w = weight.to(device), norm_w.to(device)
+        tiny_temps = torch.full((8,), 1e-5, device=device, dtype=torch.float32)
+
+        # Warmup on side stream before CUDAGraph capture
+        s = torch.cuda.Stream()
+        s.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(s):
+            _ = op(hidden, ids, weight, norm_w, norm_add_unit_offset=True, temperatures=tiny_temps)
+        torch.cuda.current_stream().wait_stream(s)
+
+        g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(g):
+            probs_g, logits_g = op(
+                hidden, ids, weight, norm_w, norm_add_unit_offset=True, temperatures=tiny_temps
+            )
+        g.replay()
+        probs_ref, _ = op.forward_native(
+            hidden, ids, weight, norm_w, norm_add_unit_offset=True, temperatures=tiny_temps
+        )
+        self.assertTrue(torch.all(probs_g[ids < 0] == 0.0))
+        self.assertTrue(torch.allclose(probs_g.sum(-1), torch.ones(8, device=device), atol=1e-5))
+        self.assertLess(float((probs_g - probs_ref).abs().max()), 1e-3)
 
 
 if __name__ == "__main__":

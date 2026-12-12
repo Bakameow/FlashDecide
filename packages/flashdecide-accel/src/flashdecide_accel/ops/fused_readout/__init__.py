@@ -1,9 +1,4 @@
-"""Track 5: FusedOptionReadout & FusedSpanPoolReadout (PyTorch Ref + Triton).
-
-Re-exports are guarded so CPU-only CI nodes without ``torch`` can still
-import the package namespace; the heavy modules raise a clear ImportError
-lazily via PEP 562 when actually accessed.
-"""
+"""Track 5: FusedOptionReadout & FusedSpanPoolReadout (PyTorch Ref + Triton + TP)."""
 
 from __future__ import annotations
 
@@ -16,6 +11,7 @@ try:  # pragma: no cover - torch is a GPU-tier optional dependency
         reference_span_pool_readout,
     )
     from .span_readout import FusedSpanPoolReadoutOp, build_padded_span_tensors
+    from .tp import tp_hidden_sharded_option_readout, tp_vocab_sharded_option_readout
     from .triton_kernel import (
         TRITON_AVAILABLE,
         triton_fused_option_readout,
@@ -37,6 +33,8 @@ __all__ = [
     "reference_fused_option_readout",
     "reference_rmsnorm",
     "reference_span_pool_readout",
+    "tp_hidden_sharded_option_readout",
+    "tp_vocab_sharded_option_readout",
     "triton_fused_option_readout",
     "triton_is_available",
     "triton_span_pool_readout",
