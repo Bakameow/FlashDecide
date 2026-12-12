@@ -272,7 +272,10 @@ class TestSparseQueryAttention(unittest.TestCase):
 
     @unittest.skipUnless(CUDA_AVAILABLE and TRITON_AVAILABLE, "requires CUDA + Triton")
     def test_triton_kernel_matches_reference(self) -> None:
-        from flashdecide_accel.ops.last_layer_prune import SparseQueryGatherAttention
+        from flashdecide_accel.ops.last_layer_prune import (
+            SparseQueryGatherAttention,
+            prepare_sparse_query_bounds,
+        )
 
         torch.manual_seed(29)
         device = "cuda"
@@ -282,14 +285,28 @@ class TestSparseQueryAttention(unittest.TestCase):
         k = torch.randn(total, h_kv, d, device=device)
         v = torch.randn(total, h_kv, d, device=device)
         cu = [0, 90, 200, 257]
+        op = SparseQueryGatherAttention(use_triton=True)
         for bidirectional in (False, True):
             ref = reference_sparse_query_attention(
                 q, k, v, readouts, cu, bidirectional=bidirectional
             )
-            tri = SparseQueryGatherAttention()(
-                q, k, v, readouts, cu, bidirectional=bidirectional
-            )
+            tri = op(q, k, v, readouts, cu, bidirectional=bidirectional)
             self.assertLess(float((tri.float() - ref.float()).abs().max()), 1e-5)
+
+            # Verify 100% CUDAGraph capture & replay with precomputed_vis_bounds
+            bounds = prepare_sparse_query_bounds(
+                readouts, cu, total, bidirectional=bidirectional, device=device
+            )
+            s = torch.cuda.Stream()
+            s.wait_stream(torch.cuda.current_stream())
+            with torch.cuda.stream(s):
+                _ = op(q, k, v, precomputed_vis_bounds=bounds)
+            torch.cuda.current_stream().wait_stream(s)
+            g = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(g):
+                tri_g = op(q, k, v, precomputed_vis_bounds=bounds)
+            g.replay()
+            self.assertLess(float((tri_g.float() - ref.float()).abs().max()), 1e-5)
 
 
 if __name__ == "__main__":

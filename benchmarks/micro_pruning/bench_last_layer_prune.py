@@ -102,11 +102,15 @@ def main() -> int:
     )
 
     # Correctness: readout rows must match the full forward.
-    full_out = layer.forward_sdpa(h, pos, bidirectional=True)
-    pruned_out = pruner.forward_pruned(
-        layer, h, plan, position_ids=pos, bidirectional=True, norm_add_unit_offset=True
-    )
-    err = max(float((pruned_out[r].float() - full_out[r].float()).abs().max()) for r in readouts)
+    with torch.no_grad():
+        full_out = layer.forward_sdpa(h, pos, bidirectional=True)
+        pruned_out = pruner.forward_pruned(
+            layer, h, plan, position_ids=pos, bidirectional=True, norm_add_unit_offset=True
+        )
+        err = max(
+            float((pruned_out[r].detach().float() - full_out[r].detach().float()).abs().max())
+            for r in readouts
+        )
 
     attn_flops_full = n_seqs * seq_len * seq_len * head_dim * h_q * 2
     attn_flops_pruned = n_seqs * seq_len * head_dim * h_q * 2  # 1 x L per readout

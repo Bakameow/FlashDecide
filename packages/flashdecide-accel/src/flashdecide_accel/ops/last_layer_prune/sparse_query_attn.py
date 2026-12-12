@@ -1,22 +1,7 @@
 """Track 6: ``SparseQueryGatherAttention`` — readout-only attention rows.
 
-Computes GQA/MHA attention exclusively for ``Q_readout [N_readout, H_q, d]``
-attending over each readout's visible K/V history, collapsing the last
-``full_attention`` layer from an ``O(L^2)`` (bidirectional matrix) /
-``[L-1, L]``-row problem to ``N_readout`` single-query ``1 x L``
-dot-product attentions (docs/D3_VLLM_BASELINE.md §2.3, Track 6).
-
-Visibility semantics (lossless in both ``d3`` attention modes):
-
-- ``causal``: readout at flat position ``r`` sees ``[seq_start, r]``;
-- ``bidirectional`` (``noncausal_full_attention``): readout sees
-  ``[seq_start, r_max]`` of its sequence, where ``r_max`` is the last
-  readout of the sequence — tokens beyond ``r_max`` are never computed and
-  never visible (matching the lossless-pruning contract).
-
-Both tiers keep all softmax statistics in fp32; the Triton kernel processes
-KV tiles sequentially at a fixed ``BLOCK_N = 64`` so results are
-batch-composition invariant (DeterminismMode-friendly).
+100% CUDA-Graph compatible when ``precomputed_vis_bounds=(vis_start_t, vis_end_t)``
+is supplied on-device (or via ``prepare_sparse_query_bounds`` before capture).
 """
 
 from __future__ import annotations
@@ -36,9 +21,11 @@ except Exception:  # pragma: no cover
     tl = None
     TRITON_AVAILABLE = False
 
-__all__ = ["SparseQueryGatherAttention", "reference_sparse_query_attention"]
-
-_NEG_INF = float("-inf")
+__all__ = [
+    "SparseQueryGatherAttention",
+    "prepare_sparse_query_bounds",
+    "reference_sparse_query_attention",
+]
 
 
 def _r_max_per_sequence(
@@ -61,6 +48,32 @@ def _r_max_per_sequence(
     return r_max
 
 
+def prepare_sparse_query_bounds(
+    query_flat_indices: Sequence[int],
+    cu_seqlens: Sequence[int],
+    total_tokens: int,
+    *,
+    bidirectional: bool = False,
+    device: torch.device | str = "cuda",
+) -> Tuple[Tensor, Tensor]:
+    """Pre-allocate device ``int32`` ``(vis_start, vis_end)`` tensors for CUDAGraph capture."""
+    r_max = _r_max_per_sequence(cu_seqlens, query_flat_indices, total_tokens)
+    seq_of = [0] * total_tokens
+    for s in range(len(cu_seqlens) - 1):
+        for t in range(cu_seqlens[s], cu_seqlens[s + 1]):
+            seq_of[t] = s
+    vis_start_l, vis_end_l = [], []
+    for r_flat in query_flat_indices:
+        r_flat = int(r_flat)
+        s = seq_of[r_flat]
+        vis_start_l.append(cu_seqlens[s])
+        vis_end_l.append((r_max[s] + 1) if bidirectional else (r_flat + 1))
+    return (
+        torch.tensor(vis_start_l, device=device, dtype=torch.int32),
+        torch.tensor(vis_end_l, device=device, dtype=torch.int32),
+    )
+
+
 def reference_sparse_query_attention(
     q: Tensor,
     k: Tensor,
@@ -71,18 +84,7 @@ def reference_sparse_query_attention(
     bidirectional: bool = False,
     sm_scale: float | None = None,
 ) -> Tensor:
-    """Pure PyTorch oracle.
-
-    Args:
-        q: ``[N_r, H_q, d]`` readout queries.
-        k, v: ``[T, H_kv, d]`` full-width K/V (rows outside the computed
-            Zone-1/2 range are ignored via visibility masking).
-        query_flat_indices: flat position of each query row.
-        cu_seqlens: ragged sequence boundaries.
-
-    Returns:
-        ``[N_r, H_q, d]`` attention output in ``q.dtype`` (softmax fp32).
-    """
+    """Pure PyTorch oracle."""
     n_r, h_q, d = q.shape
     total, h_kv, _ = k.shape
     if n_r != len(query_flat_indices):
@@ -104,9 +106,9 @@ def reference_sparse_query_attention(
         s = next(s for s in range(len(cu_seqlens) - 1) if cu_seqlens[s] <= r_flat < cu_seqlens[s + 1])
         vis_start = cu_seqlens[s]
         vis_end = (r_max[s] + 1) if bidirectional else (r_flat + 1)
-        keys = k32[vis_start:vis_end].transpose(0, 1)  # [H_q, L_vis, d]
+        keys = k32[vis_start:vis_end].transpose(0, 1)
         vals = v32[vis_start:vis_end].transpose(0, 1)
-        scores = torch.einsum("hd,hld->hl", q32[i], keys) * scale  # [H_q, L_vis]
+        scores = torch.einsum("hd,hld->hl", q32[i], keys) * scale
         probs = torch.softmax(scores, dim=-1)
         out[i] = torch.einsum("hl,hld->hd", probs, vals).to(q.dtype)
     return out
@@ -130,7 +132,7 @@ if TRITON_AVAILABLE:
         BLOCK_N: tl.constexpr,
         BLOCK_D: tl.constexpr,
     ) -> None:
-        pid = tl.program_id(0)  # (n_r * H_Q + h)
+        pid = tl.program_id(0)
         i = pid // H_Q
         h = pid % H_Q
         h_kv = h // GQA_REP
@@ -141,8 +143,6 @@ if TRITON_AVAILABLE:
             Q_ptr + (i * H_Q + h) * D + offs_d, mask=mask_d, other=0.0
         ).to(tl.float32)
 
-        # The wrapper folds causal masking into [vis_start, vis_end): under
-        # causal mode vis_end = r + 1, under bidirectional vis_end = r_max + 1.
         vis_start = tl.load(VIS_START_ptr + i)
         vis_end = tl.load(VIS_END_ptr + i)
 
@@ -152,20 +152,19 @@ if TRITON_AVAILABLE:
         for n0 in range(vis_start, vis_end, BLOCK_N):
             offs_n = n0 + tl.arange(0, BLOCK_N)
             mask_n = offs_n < vis_end
-            kv_head = h_kv
             k_tile = tl.load(
-                K_ptr + (offs_n[:, None] * H_KV + kv_head) * D + offs_d[None, :],
+                K_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
                 mask=mask_n[:, None] & mask_d[None, :],
                 other=0.0,
-            ).to(tl.float32)  # [BLOCK_N, BLOCK_D]
-            scores = tl.sum(k_tile * q[None, :], axis=1) * sm_scale  # [BLOCK_N]
+            ).to(tl.float32)
+            scores = tl.sum(k_tile * q[None, :], axis=1) * sm_scale
             scores = tl.where(mask_n, scores, -1.0e30)
             m_new = tl.maximum(m_i, tl.max(scores, axis=0))
             alpha = tl.exp(m_i - m_new)
             p = tl.exp(scores - m_new)
             l_i = l_i * alpha + tl.sum(p, axis=0)
             v_tile = tl.load(
-                V_ptr + (offs_n[:, None] * H_KV + kv_head) * D + offs_d[None, :],
+                V_ptr + (offs_n[:, None] * H_KV + h_kv) * D + offs_d[None, :],
                 mask=mask_n[:, None] & mask_d[None, :],
                 other=0.0,
             ).to(tl.float32)
@@ -200,24 +199,36 @@ class SparseQueryGatherAttention:
         q: Tensor,
         k: Tensor,
         v: Tensor,
-        query_flat_indices: Sequence[int],
-        cu_seqlens: Sequence[int],
+        query_flat_indices: Sequence[int] = (),
+        cu_seqlens: Sequence[int] = (),
         *,
         bidirectional: bool = False,
         sm_scale: float | None = None,
+        precomputed_vis_bounds: Tuple[Tensor, Tensor] | None = None,
     ) -> Tensor:
         device = q.device
         if self._prefer_triton(device):
             return self._triton_forward(
-                q, k, v, query_flat_indices, cu_seqlens,
-                bidirectional=bidirectional, sm_scale=sm_scale,
+                q,
+                k,
+                v,
+                query_flat_indices,
+                cu_seqlens,
+                bidirectional=bidirectional,
+                sm_scale=sm_scale,
+                precomputed_vis_bounds=precomputed_vis_bounds,
             )
         return reference_sparse_query_attention(
-            q, k, v, query_flat_indices, cu_seqlens,
-            bidirectional=bidirectional, sm_scale=sm_scale,
+            q,
+            k,
+            v,
+            query_flat_indices,
+            cu_seqlens,
+            bidirectional=bidirectional,
+            sm_scale=sm_scale,
         )
 
-    forward_native = reference_sparse_query_attention
+    forward_native = staticmethod(reference_sparse_query_attention)
 
     def _triton_forward(
         self,
@@ -229,30 +240,29 @@ class SparseQueryGatherAttention:
         *,
         bidirectional: bool,
         sm_scale: float | None,
+        precomputed_vis_bounds: Tuple[Tensor, Tensor] | None,
     ) -> Tensor:
         n_r, h_q, d = q.shape
         total, h_kv, _ = k.shape
-        if n_r != len(query_flat_indices):
-            raise ValueError(
-                f"q has {n_r} readout rows but {len(query_flat_indices)} query_flat_indices given."
-            )
         rep = h_q // h_kv
         scale = sm_scale if sm_scale is not None else 1.0 / (d**0.5)
-        r_max = _r_max_per_sequence(cu_seqlens, query_flat_indices, total)
-        seq_of = [0] * total
-        for s in range(len(cu_seqlens) - 1):
-            for t in range(cu_seqlens[s], cu_seqlens[s + 1]):
-                seq_of[t] = s
 
-        vis_start_l, vis_end_l = [], []
-        for r_flat in query_flat_indices:
-            r_flat = int(r_flat)
-            s = seq_of[r_flat]
-            vis_start_l.append(cu_seqlens[s])
-            vis_end_l.append((r_max[s] + 1) if bidirectional else (r_flat + 1))
-        device = q.device
-        vis_start_t = torch.tensor(vis_start_l, device=device, dtype=torch.int32)
-        vis_end_t = torch.tensor(vis_end_l, device=device, dtype=torch.int32)
+        if precomputed_vis_bounds is not None:
+            vis_start_t, vis_end_t = precomputed_vis_bounds
+            if vis_start_t.shape[0] != n_r or vis_end_t.shape[0] != n_r:
+                raise ValueError("precomputed_vis_bounds length must match q.shape[0].")
+        else:
+            if n_r != len(query_flat_indices):
+                raise ValueError(
+                    f"q has {n_r} readout rows but {len(query_flat_indices)} query_flat_indices given."
+                )
+            vis_start_t, vis_end_t = prepare_sparse_query_bounds(
+                query_flat_indices,
+                cu_seqlens,
+                total,
+                bidirectional=bidirectional,
+                device=q.device,
+            )
 
         q_c, k_c, v_c = q.contiguous(), k.contiguous(), v.contiguous()
         out = torch.empty_like(q_c)

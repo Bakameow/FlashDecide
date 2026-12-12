@@ -3,8 +3,18 @@
 from __future__ import annotations
 
 try:  # pragma: no cover - torch is a GPU-tier optional dependency
-    from .pruner import FlatKVCache, LastLayerReadoutPruner, apply_rope_reference
-    from .sparse_query_attn import SparseQueryGatherAttention, reference_sparse_query_attention
+    from .pruner import (
+        DeviceZonePlan,
+        FlatKVCache,
+        LastLayerReadoutPruner,
+        apply_cos_sin_rope,
+        apply_rope_reference,
+    )
+    from .sparse_query_attn import (
+        SparseQueryGatherAttention,
+        prepare_sparse_query_bounds,
+        reference_sparse_query_attention,
+    )
     from .zones import (
         LastLayerZonePlan,
         classify_last_layer_zones,
@@ -19,12 +29,15 @@ except ImportError as exc:  # pragma: no cover
     _ERR = exc
 
 __all__ = [
+    "DeviceZonePlan",
     "FlatKVCache",
     "LastLayerReadoutPruner",
     "LastLayerZonePlan",
     "SparseQueryGatherAttention",
+    "apply_cos_sin_rope",
     "apply_rope_reference",
     "classify_last_layer_zones",
+    "prepare_sparse_query_bounds",
     "reference_sparse_query_attention",
     "estimate_last_layer_cost",
     "expand_cacheable_blocks",

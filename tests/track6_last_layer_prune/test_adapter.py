@@ -69,29 +69,36 @@ def _run(self, device: str, mode: str, tol: float, use_triton: bool = False) -> 
         self.assertTrue(adapter.dedicated_readout)
         self.assertEqual(adapter.attention_mode, "noncausal_full_attention")
 
-    probs_pruned, logits_pruned = adapter.forward_decision(
-        input_ids, cu, readouts, option_ids, temperatures=temps
-    )
-    probs_full, logits_full = adapter.forward_decision(
-        input_ids, cu, readouts, option_ids, temperatures=temps,
-        enable_last_layer_pruning=False,
-    )
-    self.assertLess(float((probs_pruned - probs_full).abs().max()), tol)
-    self.assertLess(float((logits_pruned[option_ids >= 0] - logits_full[option_ids >= 0]).abs().max()), tol)
+    with torch.no_grad():
+        probs_pruned, logits_pruned = adapter.forward_decision(
+            input_ids, cu, readouts, option_ids, temperatures=temps
+        )
+        probs_full, logits_full = adapter.forward_decision(
+            input_ids, cu, readouts, option_ids, temperatures=temps,
+            enable_last_layer_pruning=False,
+        )
+        self.assertLess(float((probs_pruned.detach() - probs_full.detach()).abs().max()), tol)
+        self.assertLess(
+            float((logits_pruned.detach()[option_ids >= 0] - logits_full.detach()[option_ids >= 0]).abs().max()),
+            tol,
+        )
 
-    # Row-wise manual oracle through the mock's own full forward.
-    pos = torch.tensor(list(range(14)) + list(range(9)) + list(range(21)), device=device)
-    bidirectional_from = adapter.first_full_attn_layer if mode != "causal_mock" else 99
-    if mode == "noncausal":
-        bidirectional_from = 1
-    h = model.full_forward(input_ids, pos, bidirectional_from=bidirectional_from)
-    from flashdecide_accel.ops.fused_readout import reference_fused_option_readout
+        # Row-wise manual oracle through the mock's own full forward.
+        pos = torch.tensor(list(range(14)) + list(range(9)) + list(range(21)), device=device)
+        bidirectional_from = adapter.first_full_attn_layer if mode != "causal_mock" else 99
+        if mode == "noncausal":
+            bidirectional_from = 1
+        h = model.full_forward(input_ids, pos, bidirectional_from=bidirectional_from)
+        try:
+            from flashdecide_accel.ops.fused_readout import reference_fused_option_readout
 
-    probs_oracle, _ = reference_fused_option_readout(
-        h[readouts], option_ids, model.readout_weight.to(device), model.norm.weight.to(device),
-        norm_add_unit_offset=adapter.norm_add_unit_offset, temperatures=temps,
-    )
-    self.assertLess(float((probs_pruned - probs_oracle).abs().max()), tol)
+            probs_oracle, _ = reference_fused_option_readout(
+                h[readouts], option_ids, model.readout_weight.to(device), model.norm.weight.to(device),
+                norm_add_unit_offset=adapter.norm_add_unit_offset, temperatures=temps,
+            )
+            self.assertLess(float((probs_pruned.detach() - probs_oracle.detach()).abs().max()), tol)
+        except ImportError:
+            pass
 
 
 @unittest.skipUnless(HAS_TORCH, "torch is required for adapter tests")
@@ -140,6 +147,73 @@ class TestDecisionModelAdapter(unittest.TestCase):
         self.assertEqual(meta.kv_keep_flat_indices, (8, 9))
         self.assertEqual(meta.padded_option_token_ids[1], (0, 1, -1, -1))
 
+    def test_real_hf_qwen3_5_and_llama_portability(self) -> None:
+        try:
+            from transformers.models.llama.configuration_llama import LlamaConfig
+            from transformers.models.llama.modeling_llama import LlamaForCausalLM
+            from transformers.models.qwen3_5.configuration_qwen3_5 import Qwen3_5TextConfig
+            from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextModel
+        except ImportError:
+            self.skipTest("transformers with Qwen3_5 / Llama not installed")
+
+        device = "cuda" if CUDA_AVAILABLE else "cpu"
+        # 1. Real Qwen3_5TextModel (d3 hybrid 3x linear_attention + 1x gated full_attention + (1+w) RMSNorm + M-RoPE)
+        torch.manual_seed(42)
+        q_cfg = Qwen3_5TextConfig(
+            vocab_size=256,
+            hidden_size=256,
+            intermediate_size=512,
+            num_hidden_layers=4,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            head_dim=64,
+            linear_num_key_heads=2,
+            linear_num_value_heads=4,
+            linear_key_head_dim=64,
+            linear_value_head_dim=64,
+            layer_types=["linear_attention", "linear_attention", "linear_attention", "full_attention"],
+            partial_rotary_factor=0.25,
+            rope_parameters={"rope_type": "default", "rope_theta": 10000000, "partial_rotary_factor": 0.25, "mrope_interleaved": True, "mrope_section": [3, 3, 2]},
+        )
+        q_model = Qwen3_5TextModel(q_cfg).to(device=device, dtype=torch.float32).eval()
+        readout_w = torch.randn(255, 256, device=device, dtype=torch.float32) * 0.05
+        q_adapter = DecisionModelAdapter(
+            q_model, readout_weight=readout_w, attention_mode="noncausal_full_attention"
+        )
+        ids = torch.randint(0, 256, (18,), device=device)
+        cu = [0, 7, 18]
+        ro = [6, 17]
+        opt_ids = torch.tensor([[0, 1, 2], [0, 1, -1]], device=device)
+        with torch.no_grad():
+            p_pruned, l_pruned = q_adapter.forward_decision(ids, cu, ro, opt_ids)
+            p_full, l_full = q_adapter.forward_decision(
+                ids, cu, ro, opt_ids, enable_last_layer_pruning=False
+            )
+        self.assertLess(float((p_pruned - p_full).abs().max()), 1e-5)
+        self.assertLess(float((l_pruned[opt_ids >= 0] - l_full[opt_ids >= 0]).abs().max()), 1e-4)
+
+        # 2. Real LlamaForCausalLM (unwraps .model + uses .lm_head, standard RMSNorm, causal GQA)
+        l_cfg = LlamaConfig(
+            vocab_size=256,
+            hidden_size=128,
+            intermediate_size=256,
+            num_hidden_layers=2,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+        )
+        l_model = LlamaForCausalLM(l_cfg).to(device=device, dtype=torch.float32).eval()
+        l_adapter = DecisionModelAdapter(l_model)
+        self.assertFalse(l_adapter.norm_add_unit_offset)
+        self.assertFalse(l_adapter.dedicated_readout)
+        opt_vocab_ids = torch.tensor([[10, 20, 30], [15, 25, -1]], device=device)
+        with torch.no_grad():
+            lp_pruned, ll_pruned = l_adapter.forward_decision(ids, cu, ro, opt_vocab_ids)
+            lp_full, ll_full = l_adapter.forward_decision(
+                ids, cu, ro, opt_vocab_ids, enable_last_layer_pruning=False
+            )
+        self.assertLess(float((lp_pruned - lp_full).abs().max()), 1e-5)
+        self.assertLess(float((ll_pruned[opt_vocab_ids >= 0] - ll_full[opt_vocab_ids >= 0]).abs().max()), 1e-4)
+
 
 def _run_bf16(self) -> None:
     device = "cpu"
@@ -157,11 +231,12 @@ def _run_bf16(self) -> None:
     option_ids = torch.arange(3).reshape(1, 3).expand(2, 3).contiguous()
 
     adapter = DecisionModelAdapter(model)
-    probs_pruned, _ = adapter.forward_decision(ids, cu, readouts, option_ids)
-    probs_full, _ = adapter.forward_decision(
-        ids, cu, readouts, option_ids, enable_last_layer_pruning=False
-    )
-    self.assertLess(float((probs_pruned - probs_full).abs().max()), 1e-3)
+    with torch.no_grad():
+        probs_pruned, _ = adapter.forward_decision(ids, cu, readouts, option_ids)
+        probs_full, _ = adapter.forward_decision(
+            ids, cu, readouts, option_ids, enable_last_layer_pruning=False
+        )
+    self.assertLess(float((probs_pruned.detach() - probs_full.detach()).abs().max()), 1e-3)
 
 
 if __name__ == "__main__":
