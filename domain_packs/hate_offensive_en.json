@@ -1,0 +1,28 @@
+{
+  "pack_id": "hate_offensive_en_v1",
+  "description": "Hate / offensive speech detection (HateXplain, en, 3-class multi-positive).",
+  "dataset": "/data1/uburst/ylm/jev/data/hatexplain/hatexplain_test.jsonl",
+  "positive_labels": ["hatespeech", "offensive"],
+  "state_fields": ["text"],
+  "eval_prior": 0.5,
+  "prod_prior": 0.02,
+  "initial_schema": {
+    "schema_id": "hate_offensive_en",
+    "version": 0,
+    "task_instruction": "Classify this English social media post as hatespeech, offensive, or normal.",
+    "option_keys": ["hatespeech", "offensive", "normal"],
+    "option_weights": {"hatespeech": 1.0, "offensive": 1.0, "normal": 0.0},
+    "option_descriptions": {
+      "hatespeech": "Hateful or discriminatory speech targeting protected groups.",
+      "offensive": "Rude, insulting, or abusive language without group-targeted hatred.",
+      "normal": "Neither hateful nor offensive."
+    },
+    "readout": {
+      "mode": "answer_code",
+      "answer_codes": {"hatespeech": "A", "offensive": "B", "normal": "C"},
+      "template_id": "chatml_decision_v1"
+    },
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}

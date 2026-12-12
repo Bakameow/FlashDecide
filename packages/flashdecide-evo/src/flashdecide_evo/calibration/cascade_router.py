@@ -118,12 +118,14 @@ class GrayZoneCascadeRouter:
             # adds less weighted mass), alternating.
             up = min(1.0, tau_high + step)
             down = max(0.0, tau_low - step)
+            if up == tau_high and down == tau_low:
+                break  # saturated at both ends — no progress possible
             f_up = self.weighted_gray_fraction(samples, evaluation, tau_low, up)
             f_down = self.weighted_gray_fraction(samples, evaluation, down, tau_high)
-            if f_up <= self.budget and (f_up <= f_down or f_down > self.budget):
+            if f_up <= self.budget and (f_up <= f_down or f_down > self.budget) and up > tau_high:
                 tau_high = up
                 fraction = f_up
-            elif f_down <= self.budget:
+            elif f_down <= self.budget and down < tau_low:
                 tau_low = down
                 fraction = f_down
             else:

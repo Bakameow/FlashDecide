@@ -1,0 +1,27 @@
+{
+  "pack_id": "toxicity_cn_v1",
+  "description": "Chinese toxicity detection (ToxiCN, zh-CN, binary).",
+  "dataset": "/data1/uburst/ylm/jev/data/toxichn/toxichn_test.jsonl",
+  "positive_labels": ["toxic"],
+  "state_fields": ["text"],
+  "eval_prior": 0.5,
+  "prod_prior": 0.01,
+  "initial_schema": {
+    "schema_id": "toxicity_cn",
+    "version": 0,
+    "task_instruction": "判断这条中文文本是否包含毒性言论，即侮辱、威胁或恶意攻击。",
+    "option_keys": ["toxic", "non_toxic"],
+    "option_weights": {"toxic": 1.0, "non_toxic": 0.0},
+    "option_descriptions": {
+      "toxic": "包含侮辱、威胁、恶意攻击或有害的毒性表达。",
+      "non_toxic": "正常表达，无毒性内容。"
+    },
+    "readout": {
+      "mode": "answer_code",
+      "answer_codes": {"toxic": "A", "non_toxic": "B"},
+      "template_id": "chatml_decision_v1"
+    },
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}

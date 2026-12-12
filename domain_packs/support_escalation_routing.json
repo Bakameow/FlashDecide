@@ -1,0 +1,27 @@
+{
+  "pack_id": "support_escalation_routing_v1",
+  "description": "Customer-support escalation / intent routing (external generality validation pack).",
+  "dataset": null,
+  "positive_labels": ["escalate"],
+  "state_fields": ["text"],
+  "eval_prior": 0.5,
+  "prod_prior": 0.01,
+  "initial_schema": {
+    "schema_id": "ticket_priority_routing",
+    "version": 0,
+    "task_instruction": "Determine whether the incoming user ticket requires immediate on-call escalation.",
+    "option_keys": ["escalate", "routine"],
+    "option_weights": {"escalate": 1.0, "routine": 0.0},
+    "option_descriptions": {
+      "escalate": "Production outage, data loss, security breach, or widespread payment failure.",
+      "routine": "General feature inquiry, UI feedback, or resolved historical discussion without active impact."
+    },
+    "readout": {
+      "mode": "answer_code",
+      "answer_codes": {"escalate": "A", "routine": "B"},
+      "template_id": "chatml_decision_v1"
+    },
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}
