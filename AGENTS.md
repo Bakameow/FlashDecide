@@ -14,6 +14,7 @@ To allow 6+ agents to work concurrently in parallel branches without git conflic
    - `packages/flashdecide-evo/src/flashdecide_evo/config.py`
    - `packages/flashdecide-accel/src/flashdecide_accel/metadata.py`
    - `scripts/check_architecture_redlines.py`
+   - `docs/D3_VLLM_BASELINE.md` (MUST READ for all `d3` prompt, `(1 + weight)` RMSNorm, `readout.safetensors`, hybrid `Qwen3.5` attention mode, and `uburst_209` GPU test path specs)
 2. **Track Isolation**:
    - Only create or edit files inside **your assigned Track's `owned_paths` and `tests/track<N>_*/` directory** (see `docs/AGENT_TASKS.md`).
    - Do **not** modify top-level package `__init__.py` files or sibling tracks' directories. Import shared contracts directly from `flashdecide_protocol`, `flashdecide_evo.config`, or `flashdecide_accel.metadata`.
