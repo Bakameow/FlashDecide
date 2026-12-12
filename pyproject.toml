@@ -1,0 +1,42 @@
+[project]
+name = "flashdecide-workspace"
+version = "0.1.0"
+description = "Dual-system zero-parameter structured decision evolution & vLLM inference acceleration framework"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flashdecide-protocol",
+    "flashdecide-evo",
+    "flashdecide-accel",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "numpy>=1.26",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/flashdecide-protocol",
+    "packages/flashdecide-evo",
+    "packages/flashdecide-accel",
+]
+
+[tool.uv.sources]
+flashdecide-protocol = { workspace = true }
+flashdecide-evo = { workspace = true }
+flashdecide-accel = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [
+    "packages/flashdecide-protocol/src",
+    "packages/flashdecide-evo/src",
+    "packages/flashdecide-accel/src",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

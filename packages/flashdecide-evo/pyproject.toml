@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "flashdecide-evo"
+version = "0.1.0"
+description = "Zero-parameter typed option schema evolution, prior-shift calibration, and dual-system cascade routing"
+requires-python = ">=3.10"
+dependencies = [
+    "flashdecide-protocol",
+]
+
+[project.optional-dependencies]
+numeric = ["numpy>=1.26"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flashdecide_evo"]

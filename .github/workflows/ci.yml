@@ -1,0 +1,22 @@
+name: FlashDecide CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  redlines-and-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check Architectural & Portability Redlines
+        run: python3 scripts/check_architecture_redlines.py
+      - name: Run Stdlib & Contract Unit Tests
+        env:
+          PYTHONPATH: packages/flashdecide-protocol/src:packages/flashdecide-evo/src:packages/flashdecide-accel/src
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
