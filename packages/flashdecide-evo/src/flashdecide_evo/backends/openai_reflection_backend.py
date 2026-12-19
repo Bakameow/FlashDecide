@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -60,7 +61,12 @@ def _proposal_from_dict(payload: Mapping[str, Any]) -> RevisionProposal:
     )
     schema_dict = payload.get("revised_schema") or payload.get("schema")
     if not isinstance(schema_dict, Mapping):
-        raise ValueError("Payload lacks a revised_schema object.")
+        if "option_keys" in payload and "option_descriptions" in payload:
+            schema_dict = payload
+        else:
+            raise ValueError(
+                f"Payload lacks a revised_schema object (got keys: {sorted(payload.keys())})."
+            )
     revised = TypedOptionSchema.from_dict(schema_dict)
     return RevisionProposal(
         diagnoses=diagnoses,
@@ -86,6 +92,23 @@ class OpenAICompatReflectionBackend(ReflectionBackend):
         self.api_key = api_key
         self.timeout = timeout
         self.max_attempts = max_attempts
+        self.reset_usage()
+
+    def reset_usage(self) -> None:
+        self.calls: int = 0
+        self.prompt_tokens: int = 0
+        self.completion_tokens: int = 0
+        self.total_tokens: int = 0
+        self.elapsed_seconds: float = 0.0
+
+    def usage_summary(self) -> dict[str, float | int]:
+        return {
+            "calls": self.calls,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+            "elapsed_seconds": round(self.elapsed_seconds, 4),
+        }
 
     # ------------------------------------------------------------------ #
     def _chat(self, system: str, user: str, *, json_mode: bool = True) -> str:
@@ -108,11 +131,20 @@ class OpenAICompatReflectionBackend(ReflectionBackend):
             headers=headers,
             method="POST",
         )
+        t0 = time.perf_counter()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Reflection HTTP {exc.code}: {exc.read()[:300]!r}") from exc
+        finally:
+            self.elapsed_seconds += time.perf_counter() - t0
+            self.calls += 1
+        usage = payload.get("usage") or {}
+        if isinstance(usage, Mapping):
+            self.prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
+            self.completion_tokens += int(usage.get("completion_tokens", 0) or 0)
+            self.total_tokens += int(usage.get("total_tokens", 0) or 0)
         return payload["choices"][0]["message"]["content"]
 
     def _propose(self, system: str, user: str) -> RevisionProposal:
@@ -169,11 +201,15 @@ class OpenAICompatReflectionBackend(ReflectionBackend):
         parent_b_scores: Sequence[float],
         retry_feedback: str | None = None,
     ) -> RevisionProposal:
+        self.calls += 1
         if tuple(parent_a.option_keys) != tuple(parent_b.option_keys):
             raise ValueError("Crossover requires schemas with identical option_keys.")
         system = (
-            "You cross two typed option schemas. Return STRICT JSON with the same "
-            "structure as diagnose_and_revise; per option, choose the more "
+            "You cross two typed option schemas. Return STRICT JSON: "
+            "{\"diagnoses\": [], \"revised_schema\": <TypedOptionSchema JSON>, "
+            "\"rationale_summary\": str}. Keep parent_a's exact schema_id, "
+            "option_keys, option_weights, readout, base_temperature, and "
+            "temp_scale_factor; per option, synthesize or choose the more "
             "discriminative parent description."
         )
         user = json.dumps(
@@ -211,6 +247,23 @@ class DeterministicMockReflectionBackend(ReflectionBackend):
 
     def __init__(self, *, clause_chars: int = 40) -> None:
         self.clause_chars = max(1, int(clause_chars))
+        self.reset_usage()
+
+    def reset_usage(self) -> None:
+        self.calls: int = 0
+        self.prompt_tokens: int = 0
+        self.completion_tokens: int = 0
+        self.total_tokens: int = 0
+        self.elapsed_seconds: float = 0.0
+
+    def usage_summary(self) -> dict[str, float | int]:
+        return {
+            "calls": self.calls,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+            "elapsed_seconds": round(self.elapsed_seconds, 4),
+        }
 
     # ------------------------------------------------------------------ #
     def _revised_descriptions(
@@ -244,6 +297,7 @@ class DeterministicMockReflectionBackend(ReflectionBackend):
         batch_stats: Mapping[str, float | int],
         retry_feedback: str | None = None,
     ) -> RevisionProposal:
+        self.calls += 1
         retry = retry_feedback is not None
         descriptions = self._revised_descriptions(current_schema, violation_pairs, retry=retry)
         diagnoses = tuple(
@@ -275,6 +329,7 @@ class DeterministicMockReflectionBackend(ReflectionBackend):
         parent_b_scores: Sequence[float],
         retry_feedback: str | None = None,
     ) -> RevisionProposal:
+        self.calls += 1
         if tuple(parent_a.option_keys) != tuple(parent_b.option_keys):
             raise ValueError("Crossover requires identical option_keys.")
         mean_a = sum(parent_a_scores) / max(1, len(parent_a_scores))
