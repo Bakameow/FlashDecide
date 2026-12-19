@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -26,7 +26,7 @@ from ..backends.openai_reflection_backend import (
 from ..config import EvolutionConfig
 from ..data.domain_loader import JevBenchJsonlLoader, JevBenchTaskSpec
 from ..data.pool import StratifiedPoolManager
-from .engine import DeploymentArtifact, EvolutionRunner
+from .engine import EvolutionRunner
 from .wal import JsonlWalStore
 
 
@@ -46,8 +46,11 @@ def build_runner(
     wal_path: str | Path,
     backend_kind: str = "mock",
     reflection_kind: str = "mock",
+    model_path: str | None = None,
+    device: str = "cuda",
     openai_base_url: str | None = None,
     openai_model: str | None = None,
+    openai_api_key: str | None = None,
 ) -> EvolutionRunner:
     positive_labels = tuple(pack.get("positive_labels", ()))
     loader = JevBenchJsonlLoader(
@@ -58,7 +61,7 @@ def build_runner(
             schema_id=str(pack["initial_schema"].get("schema_id", "pack_schema")),
         )
     )
-    samples, file_schema = loader.load_with_schema(data_path)
+    samples, _ = loader.load_with_schema(data_path)
     schema = TypedOptionSchema.from_dict(pack["initial_schema"])
 
     manager = StratifiedPoolManager(seed=config.seed)
@@ -73,6 +76,12 @@ def build_runner(
 
     if backend_kind == "mock":
         backend = DeterministicMockDecisionBackend()
+    elif backend_kind == "local":
+        from ..backends.local_d3_backend import LocalD3TransformersBackend
+
+        if not model_path:
+            raise ValueError("--model-path required for the local backend.")
+        backend = LocalD3TransformersBackend(model_path, device=device)
     elif backend_kind == "http":
         from ..backends.http_decision_backend import HttpDecisionBackend
         from ..backends.renderers import AnswerCodePromptRenderer
@@ -88,7 +97,10 @@ def build_runner(
     elif reflection_kind == "openai":
         if not (openai_base_url and openai_model):
             raise ValueError("--openai-base-url and --openai-model required for openai reflection.")
-        reflection = OpenAICompatReflectionBackend(openai_base_url, model=openai_model)
+        api_key = openai_api_key or os.environ.get("OPENAI_API_KEY")
+        reflection = OpenAICompatReflectionBackend(
+            openai_base_url, model=openai_model, api_key=api_key
+        )
     else:
         raise ValueError(f"Unknown reflection {reflection_kind!r}.")
 
@@ -111,18 +123,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--wal", required=True)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--max-rounds", type=int, default=None)
-    parser.add_argument("--backend", default="mock", choices=["mock", "http"])
+    parser.add_argument("--backend", default="mock", choices=["mock", "local", "http"])
+    parser.add_argument("--model-path", default=None, help="HF repo or local path for --backend local")
+    parser.add_argument("--device", default="cuda")
     parser.add_argument("--reflection", default="mock", choices=["mock", "openai"])
     parser.add_argument("--openai-base-url", default=None)
     parser.add_argument("--openai-model", default=None)
     parser.add_argument("--artifact-out", default=None)
     args = parser.parse_args(argv)
 
-    config = (
-        EvolutionConfig.patent_baseline()
-        if args.config == "patent_baseline"
-        else EvolutionConfig.full_thesis()
-    )
+    pack = load_domain_pack(args.pack)
+    if args.config == "patent_baseline":
+        config = EvolutionConfig.patent_baseline()
+    else:
+        config = EvolutionConfig.full_thesis()
+        overrides = {}
+        if "eval_prior" in pack:
+            overrides["eval_prior"] = float(pack["eval_prior"])
+        if "prod_prior" in pack:
+            overrides["prod_prior"] = float(pack["prod_prior"])
+        if overrides:
+            config = type(config)(**{**config.__dict__, **overrides})
+
     if args.seed is not None:
         config = type(config)(**{**config.__dict__, "seed": args.seed})
     if args.max_rounds is not None:
@@ -130,11 +152,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     runner = build_runner(
         config=config,
-        pack=load_domain_pack(args.pack),
+        pack=pack,
         data_path=args.data,
         wal_path=args.wal,
         backend_kind=args.backend,
         reflection_kind=args.reflection,
+        model_path=args.model_path,
+        device=args.device,
         openai_base_url=args.openai_base_url,
         openai_model=args.openai_model,
     )

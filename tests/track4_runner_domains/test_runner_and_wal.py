@@ -199,6 +199,33 @@ class TestEvolutionLoop(unittest.TestCase):
         self.assertIsNotNone(outcome.payload.get("chosen_threshold"))
         self.assertIn("val_f1", outcome.payload)
 
+    def test_round0_rejects_degrading_candidate_and_tracks_active_stubbornness(self) -> None:
+        config = EvolutionConfig.patent_baseline(seed=3, max_rounds=1)
+        config = type(config)(**{**config.__dict__, "stubborn_decay_lambda": 0.6})
+        samples = _dataset(seed=5, noise=0.05)
+        strong_initial = _schema().with_revision(option_descriptions=dict(_R3_DESC))
+        # Candidate injects negative vocabulary ("gale harbor indigo") into positive option -> degrades F1
+        degrading = _ScriptedReflectionBackend(["gale harbor indigo jade content"])
+        splits, manager = _splits_and_manager(config, samples)
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = EvolutionRunner(
+                config,
+                splits=splits,
+                initial_schema=strong_initial,
+                decision_backend=DeterministicMockDecisionBackend(),
+                reflection_backend=degrading,
+                wal=JsonlWalStore(Path(tmp) / "deg.wal"),
+                pool_manager=manager,
+            )
+            artifact = runner.run()
+        self.assertEqual(len(runner.rounds), 1)
+        self.assertFalse(runner.rounds[0].accepted)
+        self.assertEqual(runner.rounds[0].reason, "no_val_improvement_rollback")
+        self.assertEqual(artifact.schema.content_fingerprint(), strong_initial.content_fingerprint())
+        # Stubbornness updated ONLY on active selected violation pairs (<= 2 * top_k_pairs samples),
+        # never across the entire O(N_+ * N_-) raw grid.
+        self.assertLessEqual(len(runner.stubbornness.snapshot()), 2 * config.top_k_pairs)
+
 
 class TestCrashRecovery(unittest.TestCase):
     def test_resume_after_step4_without_recalling_system2(self) -> None:

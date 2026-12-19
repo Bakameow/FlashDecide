@@ -217,8 +217,8 @@ def main() -> int:
                 state_fields=tuple(pack.get("state_fields", ())),
             )
         )
-        _, schema = loader.load_with_schema(args.data)
-        samples, schema = loader.load_with_schema(args.data)
+        samples, _ = loader.load_with_schema(args.data)
+        schema = TypedOptionSchema.from_dict(pack["initial_schema"])
 
     rows = run_matrix(
         samples=samples, schema=schema, seed=args.seed, max_rounds=args.max_rounds

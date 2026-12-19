@@ -1,32 +1,38 @@
 """Track 4: idempotent ``EvolutionRunner`` — the end-to-end evolution loop.
 
-Round pipeline (patent embodiment):
+Round pipeline (patent embodiment + thesis extensions):
 
+0. baseline initialization on ``initial_schema`` (``m^(0)``): calibrate
+   validation threshold on ``pool`` under ``eval_prior`` and establish
+   initial ``_best_val_f1`` on ``val``;
 1. deterministic round batch from the pool (``SHA256(seed, round)`` order);
-2. evaluate the current schema, extract violation pairs, update
-   stubbornness counters with the previous round's margins;
-3. System 2 diagnose-and-revise under the dual trust region
-   (``DiagnoseThenReviseCoordinator``);
-4. WAL-persist the Step-4 revision (schema dicts + batch ids + previous
-   target probs — everything Step 5 needs to resume without System 2);
-5. pool threshold calibration + validation scoring; monotonic acceptance
-   with ``accept_tolerance_eps`` (rollback = no-op round), WAL outcome.
+2. evaluate the parent schema (``self.schema`` in baseline mode, or a sampled
+   Pareto archive parent in ``full_thesis`` mode) and extract active violation
+   pairs ``V_t^*``;
+3. System 2 diagnose-and-revise (or complementary crossover) under the dual
+   trust region (``DiagnoseThenReviseCoordinator``);
+4. WAL-persist the Step-4 revision (parent/candidate schemas, batch & pair ids,
+   old violation margins — everything Step 5 needs to resume without System 2);
+5. evaluate candidate on ``pool`` + ``val``, update ``StubbornnessTracker`` on
+   the active violation pairs ``V_t^*`` comparing parent vs candidate margins,
+   apply Patent Eq. (8) monotonic acceptance
+   ``val_f1 >= _best_val_f1 - accept_tolerance_eps`` with ``early_stop_min_delta``
+   stagnation tracking, update Pareto archive, and persist WAL outcome.
 
-``EvolutionConfig.full_thesis`` additionally keeps the M-fold Pareto
-archive, complementary crossover every ``crossover_interval`` rounds, the
-prior-shift production threshold, the zero-cost temperature audit and the
-gray-zone cascade band — all exported in the ``DeploymentArtifact``.
+At export, ``DeploymentArtifact`` calibrates the production ``threshold`` and
+``cascade_band`` under ``prod_prior`` (plus optional zero-cost temperature
+recalibration on cached logits) while reporting ``val_f1`` under ``eval_prior``.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from flashdecide_protocol import (
     BatchEvaluationResult,
+    ConstraintContext,
     DecisionBackend,
-    LayoutOrder,
     LabeledSample,
     ReflectionBackend,
     TypedOptionSchema,
@@ -95,10 +101,15 @@ class RoundReport:
     val_f1: float = 0.0
     retries_used: int = 0
     crossover: bool = False
+    significant_gain: bool = False
 
 
 def _f1_at_threshold(
-    evaluation: BatchEvaluationResult, samples: Sequence[LabeledSample], tau: float
+    evaluation: BatchEvaluationResult,
+    samples: Sequence[LabeledSample],
+    tau: float,
+    *,
+    beta: float = 1.0,
 ) -> float:
     labels, preds = [], []
     for s in samples:
@@ -108,23 +119,30 @@ def _f1_at_threshold(
         labels.append(s.is_positive)
         preds.append(float(res.target_prob) > tau)
     precision, recall, _ = precision_recall_fpr(labels, preds)
-    return f_beta(precision, recall, beta=1.0)
+    return f_beta(precision, recall, beta=beta)
 
 
 def _fold_aurocs(
     backend: DecisionBackend,
     schema: TypedOptionSchema,
     folds: Sequence[Sequence[LabeledSample]],
+    *,
+    val_eval: BatchEvaluationResult | None = None,
 ) -> Tuple[float, ...]:
     out = []
     for fold in folds:
-        evaluation = backend.evaluate_schema(schema, fold)
+        evaluation = (
+            val_eval
+            if (val_eval is not None and all(s.sample_id in val_eval.per_sample for s in fold))
+            else backend.evaluate_schema(schema, fold)
+        )
         scores, labels = [], []
         for s in fold:
             if s.sample_id in evaluation.per_sample:
                 scores.append(evaluation.per_sample[s.sample_id].target_prob)
                 labels.append(s.is_positive)
-        out.append(tie_aware_auroc(scores, labels) if all([any(labels), any(not b for b in labels)]) else 0.5)
+        has_both = any(labels) and any(not b for b in labels)
+        out.append(tie_aware_auroc(scores, labels) if has_both else 0.5)
     return tuple(out)
 
 
@@ -144,6 +162,7 @@ class EvolutionRunner:
     ) -> None:
         self.config = config
         self.splits = splits
+        self.initial_schema = initial_schema
         self.schema = initial_schema
         self.backend = decision_backend
         self.reflection = reflection_backend
@@ -160,6 +179,8 @@ class EvolutionRunner:
             enable_shared_sample_merge=config.enable_shared_sample_merge,
             cluster_seed=config.seed,
         )
+        self.extractor.fit_pool_clusters(self.splits.pool)
+
         self.chain = ConstraintChain(
             [
                 SchemaStructureConstraint(),
@@ -183,6 +204,11 @@ class EvolutionRunner:
             seed_aurocs = _fold_aurocs(self.backend, self.schema, self.splits.val_folds)
             self.archive.initialize_seed(self.schema, seed_aurocs)
 
+        # Validation acceptance calibrates at eval_prior (matching splits.val),
+        # while deployment bundle export calibrates at prod_prior.
+        self.eval_calibrator = ImportanceWeightedFBetaCalibrator(
+            target_prior=config.eval_prior, beta=config.f_beta
+        )
         if config.threshold_strategy == ThresholdStrategyKind.IMPORTANCE_WEIGHTED_FBETA:
             self.calibrator = ImportanceWeightedFBetaCalibrator(
                 target_prior=config.prod_prior, beta=config.f_beta
@@ -206,10 +232,21 @@ class EvolutionRunner:
             prod_prior=config.prod_prior, budget=config.system2_cascade_budget, seed=config.seed
         )
         self.rounds: List[RoundReport] = []
-        self._prev_target_probs: Dict[str, float] = {}
+        self._last_active_pairs: List[Tuple[str, str, float]] = []
+        self._last_n_pairs: int = 0
         self._best_val_f1 = -1.0
 
     # ------------------------------------------------------------------ #
+    def _ensure_baseline_initialized(self) -> None:
+        if self._best_val_f1 >= 0.0:
+            return
+        pool_eval = self.backend.evaluate_schema(self.initial_schema, self.splits.pool)
+        val_tau = self.eval_calibrator.select_threshold(self.splits.pool, pool_eval)
+        val_eval = self.backend.evaluate_schema(self.initial_schema, self.splits.val)
+        self._best_val_f1 = _f1_at_threshold(
+            val_eval, self.splits.val, val_tau, beta=self.config.f_beta
+        )
+
     def _anchor_probs(self, schema: TypedOptionSchema) -> Dict[str, Dict[str, float]]:
         evaluation = self.backend.evaluate_schema(schema, self.splits.anchor)
         return {
@@ -226,33 +263,63 @@ class EvolutionRunner:
 
     # ------------------------------------------------------------------ #
     def run(self, *, max_rounds: Optional[int] = None) -> DeploymentArtifact:
+        self._ensure_baseline_initialized()
         rounds = self.config.max_rounds if max_rounds is None else int(max_rounds)
         records = self.wal.load()
         finalized = {r.round_idx for r in records if r.stage == "outcome"}
         start_round = (max(finalized) + 1) if finalized else 0
         pending = self.wal.pending_revision()
+
         # Replay finalized outcomes to restore in-memory evolution state
-        # (accepted schemas + best validation score) before resuming.
+        # (accepted schemas, stubbornness, Pareto archive & RNG, early-stop counter).
         step4_by_round = {
             r.round_idx: r for r in records if r.stage == "step4_revision"
         }
-        for record in sorted(records, key=lambda r: r.round_idx):
-            if record.stage != "outcome" or not record.payload.get("accepted"):
-                continue
-            step4 = step4_by_round.get(record.round_idx)
-            if step4 is not None:
-                self.schema = TypedOptionSchema.from_dict(step4.payload["candidate_schema"])
-                self._best_val_f1 = max(self._best_val_f1, float(record.payload.get("val_f1") or 0.0))
-
+        outcome_by_round = {
+            r.round_idx: r for r in records if r.stage == "outcome"
+        }
         no_improvement = 0
+        for r_idx in sorted(finalized):
+            record = outcome_by_round[r_idx]
+            step4 = step4_by_round.get(r_idx)
+            if step4 is not None and self.archive is not None:
+                if not step4.payload.get("crossover", False):
+                    self.archive.sample_mutation_parent()
+                fold_aurocs = record.payload.get("fold_aurocs") or []
+                if (
+                    record.payload.get("reason") != "constraint_rejection_rollback"
+                    and fold_aurocs
+                ):
+                    cand_schema = TypedOptionSchema.from_dict(step4.payload["candidate_schema"])
+                    self.archive.add(
+                        ArchiveCandidate(
+                            schema=cand_schema,
+                            score_vector=tuple(float(x) for x in fold_aurocs),
+                        )
+                    )
+            snap = record.payload.get("stubbornness")
+            if isinstance(snap, dict):
+                self.stubbornness.load_snapshot(snap)
+            if record.payload.get("accepted") and step4 is not None:
+                self.schema = TypedOptionSchema.from_dict(step4.payload["candidate_schema"])
+                val_score = float(record.payload.get("val_f1") or 0.0)
+                if val_score > self._best_val_f1:
+                    self._best_val_f1 = val_score
+            if record.payload.get("significant_gain", bool(record.payload.get("accepted"))):
+                no_improvement = 0
+            else:
+                no_improvement += 1
+
         for round_idx in range(start_round, rounds):
+            if no_improvement >= self.config.early_stop_patience:
+                break
             if pending is not None and pending.round_idx == round_idx:
                 report = self._resume_step5(pending)
                 pending = None
             else:
                 report = self._run_round(round_idx)
             self.rounds.append(report)
-            if report.accepted:
+            if report.significant_gain:
                 no_improvement = 0
             else:
                 no_improvement += 1
@@ -263,22 +330,6 @@ class EvolutionRunner:
     # ------------------------------------------------------------------ #
     def _run_round(self, round_idx: int) -> RoundReport:
         batch = self._batch_for_round(round_idx)
-        evaluation = self.backend.evaluate_schema(self.schema, batch)
-        for sid, res in evaluation.per_sample.items():
-            self._prev_target_probs.setdefault(sid, float(res.target_prob))
-
-        # Signals: stubbornness updated against the previous margins.
-        raw = self.extractor._raw_pairs(self.schema, batch, evaluation)
-        prev_q = self._prev_target_probs
-        for pair in raw:
-            old = (prev_q.get(pair.neg_id, pair.raw_margin + 1.0) - prev_q.get(pair.pos_id, 0.0))
-            self.stubbornness.observe_pair(
-                pair.neg_id, pair.pos_id, old, pair.raw_margin
-            )
-        pairs = self.extractor.extract(self.schema, batch, evaluation)
-        for sid, res in evaluation.per_sample.items():
-            self._prev_target_probs[sid] = float(res.target_prob)
-
         use_crossover = (
             self.config.enable_crossover
             and self.archive is not None
@@ -286,9 +337,26 @@ class EvolutionRunner:
             and round_idx > 0
             and round_idx % self.config.crossover_interval == 0
         )
-        anchor_old = self._anchor_probs(self.schema)
+
         if use_crossover:
             parent_a, parent_b = self.archive.select_complementary_parents()
+            base_schema = parent_a.schema
+        elif self.archive is not None:
+            base_schema = self.archive.sample_mutation_parent().schema
+        else:
+            base_schema = self.schema
+
+        evaluation = self.backend.evaluate_schema(base_schema, batch)
+        pairs = self.extractor.extract(base_schema, batch, evaluation)
+        active_pairs = [
+            (p.neg_sample.sample_id, p.pos_sample.sample_id, float(p.raw_margin))
+            for p in pairs
+        ]
+        self._last_active_pairs = active_pairs
+        self._last_n_pairs = len(pairs)
+
+        anchor_old = self._anchor_probs(base_schema)
+        if use_crossover:
             outcome = self.coordinator.crossover_revise(
                 parent_a.schema,
                 parent_b.schema,
@@ -296,11 +364,11 @@ class EvolutionRunner:
                 list(parent_b.score_vector),
                 anchor_old_probs=anchor_old,
                 evaluate_anchor=self._anchor_probs,
-                reference_schema=self.schema,
+                reference_schema=base_schema,
             )
         else:
             outcome = self.coordinator.revise(
-                self.schema,
+                base_schema,
                 pairs,
                 {"n_pairs": len(pairs), "round": round_idx},
                 anchor_old_probs=anchor_old,
@@ -312,26 +380,24 @@ class EvolutionRunner:
                 round_idx=round_idx,
                 stage="step4_revision",
                 payload={
-                    "base_schema": self.schema.to_dict(),
+                    "base_schema": base_schema.to_dict(),
                     "candidate_schema": outcome.schema.to_dict(),
                     "batch_ids": [s.sample_id for s in batch],
                     "pair_ids": [[p.neg_sample.sample_id, p.pos_sample.sample_id] for p in pairs],
-                    "prev_target_probs": {
-                        sid: self._prev_target_probs.get(sid, 0.0) for s in batch for sid in [s.sample_id]
-                    },
+                    "active_pairs": [[n_id, p_id, m] for n_id, p_id, m in active_pairs],
                     "crossover": use_crossover,
                     "retries_used": outcome.retries_used,
                 },
             )
         )
         if not outcome.accepted:
-            # Trust-region / structure rejection after retries: no-op rollback.
             self.wal.append(
                 RoundRecord(
                     round_idx=round_idx,
                     stage="outcome",
                     payload={
                         "accepted": False,
+                        "significant_gain": False,
                         "reason": "constraint_rejection_rollback",
                         "n_pairs": len(pairs),
                         "chosen_threshold": None,
@@ -339,6 +405,7 @@ class EvolutionRunner:
                         "fold_aurocs": [],
                         "crossover": use_crossover,
                         "retries_used": outcome.retries_used,
+                        "stubbornness": self.stubbornness.snapshot(),
                         "resumed": False,
                     },
                 )
@@ -350,8 +417,11 @@ class EvolutionRunner:
                 n_pairs=len(pairs),
                 retries_used=outcome.retries_used,
                 crossover=use_crossover,
+                significant_gain=False,
             )
-        return self._step5(round_idx, self.schema, outcome.schema, outcome.retries_used, use_crossover)
+        return self._step5(
+            round_idx, base_schema, outcome.schema, outcome.retries_used, use_crossover
+        )
 
     # ------------------------------------------------------------------ #
     def _resume_step5(self, record: RoundRecord) -> RoundReport:
@@ -360,9 +430,13 @@ class EvolutionRunner:
         candidate = TypedOptionSchema.from_dict(record.payload["candidate_schema"])
         crossover = bool(record.payload.get("crossover", False))
         retries = int(record.payload.get("retries_used", 0))
-        self._prev_target_probs.update(
-            {k: float(v) for k, v in record.payload.get("prev_target_probs", {}).items()}
-        )
+        if self.archive is not None and not crossover:
+            self.archive.sample_mutation_parent()
+        raw_active = record.payload.get("active_pairs") or []
+        self._last_active_pairs = [
+            (str(item[0]), str(item[1]), float(item[2])) for item in raw_active
+        ]
+        self._last_n_pairs = len(record.payload.get("pair_ids") or self._last_active_pairs)
         return self._step5(record.round_idx, base, candidate, retries, crossover, resumed=True)
 
     def _step5(
@@ -374,56 +448,76 @@ class EvolutionRunner:
         crossover: bool,
         resumed: bool = False,
     ) -> RoundReport:
-        # Constraint verdict for the candidate (trust region re-check when
-        # resumed — System 2 is NOT re-invoked).
         if resumed:
-            anchor_old = self._anchor_probs(base)
-            anchor_new = self._anchor_probs(candidate)
-            from flashdecide_protocol import ConstraintContext
-
-            ok_post, checks = self.chain.validate_post_inference(
-                base, candidate,
-                ConstraintContext(anchor_old_probs=anchor_old, anchor_new_probs=anchor_new),
-            )
-            accepted_by_constraints = ok_post
+            ok_pre, _ = self.chain.validate_pre_inference(base, candidate)
+            if ok_pre:
+                anchor_old = self._anchor_probs(base)
+                anchor_new = self._anchor_probs(candidate)
+                ok_post, _ = self.chain.validate_post_inference(
+                    base,
+                    candidate,
+                    ConstraintContext(anchor_old_probs=anchor_old, anchor_new_probs=anchor_new),
+                )
+                accepted_by_constraints = ok_post
+            else:
+                accepted_by_constraints = False
         else:
-            ok_post = True  # coordinator already gated acceptance
             accepted_by_constraints = True
 
         pool_eval = self.backend.evaluate_schema(candidate, self.splits.pool)
-        tau = self.calibrator.select_threshold(self.splits.pool, pool_eval)
+        if accepted_by_constraints:
+            for neg_id, pos_id, old_margin in self._last_active_pairs:
+                neg_res = pool_eval.per_sample.get(neg_id)
+                pos_res = pool_eval.per_sample.get(pos_id)
+                if neg_res is not None and pos_res is not None:
+                    new_margin = float(neg_res.target_prob) - float(pos_res.target_prob)
+                    self.stubbornness.observe_pair(neg_id, pos_id, old_margin, new_margin)
+
+        val_tau = self.eval_calibrator.select_threshold(self.splits.pool, pool_eval)
         val_eval = self.backend.evaluate_schema(candidate, self.splits.val)
-        val_f1 = _f1_at_threshold(val_eval, self.splits.val, tau)
-        fold_aurocs = _fold_aurocs(self.backend, candidate, self.splits.val_folds)
+        val_f1 = _f1_at_threshold(
+            val_eval, self.splits.val, val_tau, beta=self.config.f_beta
+        )
+        fold_aurocs = _fold_aurocs(
+            self.backend, candidate, self.splits.val_folds, val_eval=val_eval
+        )
 
         accepted = False
+        significant_gain = False
         reason = "constraint_rejection_rollback"
+        prev_best = self._best_val_f1
         if accepted_by_constraints:
             if self.archive is not None:
                 self.archive.add(
                     ArchiveCandidate(schema=candidate, score_vector=fold_aurocs)
                 )
-            if val_f1 > self._best_val_f1 + self.config.accept_tolerance_eps:
+            # Patent Eq. (8): accept iff F1_val(m') >= F1_val(m*) - eps
+            if val_f1 >= prev_best - self.config.accept_tolerance_eps:
                 accepted = True
+                significant_gain = (val_f1 - prev_best) >= self.config.early_stop_min_delta
                 reason = "monotonic_improvement"
                 self.schema = candidate
-                self._best_val_f1 = val_f1
+                if val_f1 > self._best_val_f1:
+                    self._best_val_f1 = val_f1
             else:
                 reason = "no_val_improvement_rollback"
 
+        n_pairs = self._last_n_pairs
         self.wal.append(
             RoundRecord(
                 round_idx=round_idx,
                 stage="outcome",
                 payload={
                     "accepted": accepted,
+                    "significant_gain": significant_gain,
                     "reason": reason,
-                    "n_pairs": 0 if resumed else None,
-                    "chosen_threshold": tau,
+                    "n_pairs": n_pairs,
+                    "chosen_threshold": val_tau,
                     "val_f1": val_f1,
                     "fold_aurocs": list(fold_aurocs),
                     "crossover": crossover,
                     "retries_used": retries_used,
+                    "stubbornness": self.stubbornness.snapshot(),
                     "resumed": resumed,
                 },
             )
@@ -432,17 +526,17 @@ class EvolutionRunner:
             round_idx=round_idx,
             accepted=accepted,
             reason=reason,
-            n_pairs=0,
+            n_pairs=n_pairs,
             val_f1=val_f1,
             retries_used=retries_used,
             crossover=crossover,
+            significant_gain=significant_gain,
         )
 
     # ------------------------------------------------------------------ #
     def _export_artifact(self, *, rounds_executed: int) -> DeploymentArtifact:
         schema = self.schema
         pool_eval = self.backend.evaluate_schema(schema, self.splits.pool)
-        tau = self.calibrator.select_threshold(self.splits.pool, pool_eval)
 
         temperature_alpha = 1.0
         if self.config.enable_post_temp_recalibration:
@@ -450,13 +544,16 @@ class EvolutionRunner:
                 schema, self.splits.pool, pool_eval
             )
             temperature_alpha = audit.alpha
-            pool_eval = self.backend.evaluate_schema(schema, self.splits.pool)
-            tau = self.calibrator.select_threshold(self.splits.pool, pool_eval)
+            if audit.recalibrated:
+                pool_eval = self.backend.evaluate_schema(schema, self.splits.pool)
 
-        band = self.cascade.calibrate_band(tau, self.splits.pool, pool_eval)
-        fold_aurocs = _fold_aurocs(self.backend, schema, self.splits.val_folds)
+        prod_tau = self.calibrator.select_threshold(self.splits.pool, pool_eval)
+        val_tau = self.eval_calibrator.select_threshold(self.splits.pool, pool_eval)
+        band = self.cascade.calibrate_band(prod_tau, self.splits.pool, pool_eval)
         val_eval = self.backend.evaluate_schema(schema, self.splits.val)
-        # Accepted rounds come from the WAL (survives crash-restart sessions).
+        fold_aurocs = _fold_aurocs(
+            self.backend, schema, self.splits.val_folds, val_eval=val_eval
+        )
         accepted_rounds = sorted(
             {
                 r.round_idx
@@ -467,10 +564,12 @@ class EvolutionRunner:
         )
         return DeploymentArtifact(
             schema=schema,
-            threshold=tau,
+            threshold=prod_tau,
             cascade_band=(band.tau_low, band.tau_high),
             temperature_alpha=temperature_alpha,
-            val_f1=_f1_at_threshold(val_eval, self.splits.val, tau),
+            val_f1=_f1_at_threshold(
+                val_eval, self.splits.val, val_tau, beta=self.config.f_beta
+            ),
             fold_aurocs=fold_aurocs,
             rounds_run=rounds_executed,
             accepted_rounds=tuple(accepted_rounds),
@@ -478,6 +577,7 @@ class EvolutionRunner:
                 "seed": self.config.seed,
                 "mode": "full_thesis" if self.config.enable_pareto_archive else "patent_baseline",
                 "threshold_strategy": self.config.threshold_strategy.value,
+                "eval_prior": self.config.eval_prior,
                 "prod_prior": self.config.prod_prior,
             },
         )
