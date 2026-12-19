@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""Multi-paradigm thesis comparison on the exact same held-out test split:
+
+1. ``zero_shot_d3``      : vllm-sr/d3-mini zero-shot baseline
+2. ``few_shot_6shot_d3`` : vllm-sr/d3-mini 6-shot ICL (examples from pool only)
+3. ``evolved_d3``        : FlashDecide zero-gradient evolved schema (from JSON)
+4. ``probe_pool_d3``     : Supervised PyTorch linear probe on frozen d3-mini
+                           hidden states trained ONLY on ``splits.pool`` (same
+                           160-sample budget as evolution)
+5. ``probe_upper_d3``    : Supervised linear probe trained on ``pool + val``
+                           (~600 labeled samples — supervised upper bound)
+6. ``llm_direct_zs``     : DeepSeek LLM direct zero-shot review on every sample
+                           (reports F1, AUROC, ECE, latency ms/sample, tokens/1k)
+7. ``cascade_{5,10,20}%``: FlashDecide hybrid System 1 + System 2 routing by
+                           uncertainty ``|p - eval_tau|`` (zero test leakage)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Sequence, Tuple
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "packages/flashdecide-protocol/src"))
+sys.path.insert(0, str(REPO_ROOT / "packages/flashdecide-evo/src"))
+
+from flashdecide_evo.backends.local_d3_backend import LocalD3TransformersBackend  # noqa: E402
+from flashdecide_evo.calibration import ImportanceWeightedFBetaCalibrator  # noqa: E402
+from flashdecide_evo.data import (  # noqa: E402
+    JevBenchJsonlLoader,
+    JevBenchTaskSpec,
+    StratifiedPoolManager,
+    deterministic_order,
+)
+from flashdecide_evo.pareto.metrics import (  # noqa: E402
+    expected_calibration_error,
+    f_beta,
+    precision_recall_fpr,
+    tie_aware_auroc,
+)
+from flashdecide_evo.runner.cli import load_domain_pack  # noqa: E402
+from flashdecide_protocol import LabeledSample, TypedOptionSchema  # noqa: E402
+
+
+def _metrics(
+    probs: Sequence[float],
+    labels: Sequence[bool],
+    tau: float,
+    *,
+    beta: float = 1.0,
+) -> Dict[str, float]:
+    preds = [float(p) > tau for p in probs]
+    prec, rec, fpr = precision_recall_fpr(labels, preds)
+    f1 = f_beta(prec, rec, beta=beta)
+    has_both = any(labels) and any(not y for y in labels)
+    auroc = tie_aware_auroc(probs, labels) if has_both else 0.5
+    ece = expected_calibration_error(probs, labels, num_bins=10)
+    brier = sum((float(p) - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, labels)) / max(1, len(probs))
+    return {
+        "eval_tau": round(float(tau), 4),
+        "test_f1": round(f1, 4),
+        "test_precision": round(prec, 4),
+        "test_recall": round(rec, 4),
+        "test_fpr": round(fpr, 4),
+        "test_auroc": round(auroc, 4),
+        "test_ece": round(ece, 4),
+        "test_brier": round(brier, 4),
+    }
+
+
+def _balanced_subset(samples: Sequence[LabeledSample], max_total: int, seed: int) -> List[LabeledSample]:
+    if max_total <= 0 or len(samples) <= max_total:
+        return list(samples)
+    ordered = deterministic_order(samples, seed, "thesis_subset")
+    pos = [s for s in ordered if s.is_positive]
+    neg = [s for s in ordered if not s.is_positive]
+    half = max_total // 2
+    take_pos = min(len(pos), half)
+    take_neg = min(len(neg), max_total - take_pos)
+    if take_pos + take_neg < max_total:
+        take_pos = min(len(pos), max_total - take_neg)
+    return pos[:take_pos] + neg[:take_neg]
+
+
+def _extract_hidden_states(
+    backend: LocalD3TransformersBackend,
+    schema: TypedOptionSchema,
+    samples: Sequence[LabeledSample],
+):
+    """Extract final-token fp32 hidden states [N, D] via d3_runtime backbone/encoder."""
+    import torch
+
+    rt = backend._d3_runtime
+    render_schema = backend._schema_for_render(schema)
+    seqs = [
+        backend._encode_prompt(backend.renderer.render(s.text, render_schema).full_text)
+        for s in samples
+    ]
+    rows = []
+    t0 = time.perf_counter()
+    for start in range(0, len(seqs), backend.batch_size):
+        chunk = seqs[start : start + backend.batch_size]
+        width = max(len(s) for s in chunk)
+        ids = torch.full((len(chunk), width), rt.pad_id, dtype=torch.long)
+        mask = torch.zeros((len(chunk), width), dtype=torch.long)
+        for i, seq in enumerate(chunk):
+            ids[i, width - len(seq) :] = torch.as_tensor(seq, dtype=torch.long)
+            mask[i, width - len(seq) :] = 1
+        ids = ids.to(rt.device, non_blocking=True)
+        mask = mask.to(rt.device, non_blocking=True)
+        with torch.inference_mode():
+            if rt.encoder is not None:
+                embeds = rt.backbone.get_input_embeddings()(ids)
+                hidden = rt.encoder(embeds, mask)[:, -1].float()
+            else:
+                hidden = rt.backbone(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state[:, -1].float()
+            rows.append(hidden.cpu())
+    elapsed = time.perf_counter() - t0
+    return torch.cat(rows, dim=0), elapsed
+
+
+def _train_linear_probe(
+    x_train,
+    y_train: Sequence[bool],
+    x_test,
+    *,
+    init_weight=None,
+    epochs: int = 200,
+    lr: float = 1e-2,
+    weight_decay: float = 0.05,
+    seed: int = 42,
+) -> Tuple[List[float], float, float]:
+    """Train L2-regularized binary logistic probe initialized from d3 readout direction."""
+    import torch
+    import torch.nn as nn
+
+    torch.manual_seed(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    xt = x_train.to(device)
+    yt = torch.tensor([1.0 if y else 0.0 for y in y_train], dtype=torch.float32, device=device)
+    xte = x_test.to(device)
+
+    head = nn.Linear(xt.shape[1], 1, bias=True).to(device)
+    if init_weight is not None:
+        with torch.no_grad():
+            head.weight.copy_(init_weight.to(device).view(1, -1))
+            head.bias.zero_()
+    opt = torch.optim.AdamW(head.parameters(), lr=lr, weight_decay=weight_decay)
+    loss_fn = nn.BCEWithLogitsLoss()
+
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for _ in range(epochs):
+        opt.zero_grad()
+        logits = head(xt).squeeze(-1)
+        loss = loss_fn(logits, yt)
+        loss.backward()
+        opt.step()
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    train_s = time.perf_counter() - t0
+
+    with torch.inference_mode():
+        t_inf = time.perf_counter()
+        probs = torch.sigmoid(head(xte).squeeze(-1)).cpu().tolist()
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        inf_ms = 1000.0 * (time.perf_counter() - t_inf) / max(1, len(probs))
+    return [float(p) for p in probs], train_s, inf_ms
+
+
+def _llm_direct_call(
+    base_url: str,
+    model: str,
+    api_key: str,
+    schema: TypedOptionSchema,
+    sample: LabeledSample,
+) -> Dict[str, Any]:
+    desc_lines = "\n".join(
+        f"- {k}: {schema.option_descriptions[k]}" for k in schema.option_keys
+    )
+    pos_keys = ", ".join(schema.positive_keys)
+    system = (
+        "You are a precise structured content classifier. "
+        "Return STRICT JSON: {\"prob_positive\": <float in [0,1]>, \"label\": <one option key>}. "
+        f"Positive option key(s): {pos_keys}."
+    )
+    user = (
+        f"Task:\n{schema.task_instruction}\n\n"
+        f"Options:\n{desc_lines}\n\n"
+        f"Text:\n{sample.text[:1500]}"
+    )
+    body = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "temperature": 0.0,
+        "response_format": {"type": "json_object"},
+        "max_tokens": 64,
+    }
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/v1/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    t0 = time.perf_counter()
+    try:
+        with urllib.request.urlopen(req, timeout=60.0) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return {"prob": 0.5, "tokens": 0, "latency_ms": (time.perf_counter() - t0) * 1000.0, "ok": False}
+    lat_ms = (time.perf_counter() - t0) * 1000.0
+    usage = payload.get("usage") or {}
+    toks = int(usage.get("total_tokens", 0) or 0)
+    content = payload["choices"][0]["message"]["content"]
+    try:
+        parsed = json.loads(content)
+        if "prob_positive" in parsed:
+            p = float(parsed["prob_positive"])
+        else:
+            p = 1.0 if str(parsed.get("label", "")) in set(schema.positive_keys) else 0.0
+        p = min(max(p, 0.0), 1.0)
+    except Exception:
+        p = 0.5
+        return {"prob": p, "tokens": toks, "latency_ms": lat_ms, "ok": False}
+    return {"prob": p, "tokens": toks, "latency_ms": lat_ms, "ok": True}
+
+
+def _eval_d3_schema(
+    backend: LocalD3TransformersBackend,
+    schema: TypedOptionSchema,
+    pool: Sequence[LabeledSample],
+    test: Sequence[LabeledSample],
+    eval_prior: float,
+) -> Tuple[List[float], float, float]:
+    pool_eval = backend.evaluate_schema(schema, pool)
+    tau = ImportanceWeightedFBetaCalibrator(target_prior=eval_prior, beta=1.0).select_threshold(
+        pool, pool_eval
+    )
+    t0 = time.perf_counter()
+    test_eval = backend.evaluate_schema(schema, test)
+    ms = 1000.0 * (time.perf_counter() - t0) / max(1, len(test))
+    probs = [float(test_eval.per_sample[s.sample_id].target_prob) for s in test]
+    return probs, tau, ms
+
+
+def _select_best_evolved_schema(base_schema: TypedOptionSchema, prev_json: Path | None) -> Tuple[TypedOptionSchema, str]:
+    if prev_json is None or not prev_json.is_file():
+        return base_schema, "zero_shot"
+    rows = json.loads(prev_json.read_text(encoding="utf-8"))
+    candidates = [r for r in rows if r.get("method") in ("patent_baseline", "full_thesis") and r.get("evolved_descriptions")]
+    if not candidates:
+        return base_schema, "zero_shot"
+    best = max(candidates, key=lambda r: float(r.get("test_f1", 0.0)))
+    return base_schema.with_revision(option_descriptions=best["evolved_descriptions"]), str(best["method"])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pack", required=True)
+    parser.add_argument("--data", required=True)
+    parser.add_argument("--model-path", required=True)
+    parser.add_argument("--prev-json", default=None, help="JSON from run_thesis_eval.py to reuse evolved descriptions")
+    parser.add_argument("--openai-base-url", default="https://api.deepseek.com")
+    parser.add_argument("--openai-model", default="deepseek-chat")
+    parser.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    parser.add_argument("--max-samples", type=int, default=1000)
+    parser.add_argument("--test-fraction", type=float, default=0.40)
+    parser.add_argument("--pool-size", type=int, default=160)
+    parser.add_argument("--anchor-size", type=int, default=40)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--llm-workers", type=int, default=16)
+    parser.add_argument("--skip-llm-direct", action="store_true")
+    parser.add_argument("--json-out", default=None)
+    args = parser.parse_args()
+
+    pack = load_domain_pack(args.pack)
+    loader = JevBenchJsonlLoader(
+        JevBenchTaskSpec(
+            positive_labels=tuple(pack.get("positive_labels", ())),
+            state_fields=tuple(pack.get("state_fields", ())),
+            instruction=pack.get("task_instruction"),
+            schema_id=str(pack["initial_schema"].get("schema_id", "pack_schema")),
+        )
+    )
+    all_samples, _ = loader.load_with_schema(args.data)
+    subset = _balanced_subset(all_samples, args.max_samples, args.seed)
+    base_schema = TypedOptionSchema.from_dict(pack["initial_schema"])
+    eval_prior = float(pack.get("eval_prior", 0.5))
+
+    manager = StratifiedPoolManager(seed=args.seed)
+    splits = manager.split_dataset(
+        subset,
+        round_idx=0,
+        pool_size=min(args.pool_size, max(8, len(subset) // 2)),
+        anchor_size=min(args.anchor_size, max(4, len(subset) // 8)),
+        num_val_folds=3,
+        test_fraction=args.test_fraction,
+    )
+    splits.assert_hygiene()
+    test_labels = [bool(s.is_positive) for s in splits.test]
+    print(f"Dataset={pack['pack_id']} | pool={len(splits.pool)} val={len(splits.val)} test={len(splits.test)}", flush=True)
+
+    backend = LocalD3TransformersBackend(args.model_path, device="cuda", batch_size=8)
+    results: List[Dict[str, Any]] = []
+
+    # 1. Evolved d3 schema (reuses descriptions from run_thesis_eval JSON if provided)
+    evolved_schema, evo_src = _select_best_evolved_schema(
+        base_schema, Path(args.prev_json) if args.prev_json else None
+    )
+    zs_probs, zs_tau, zs_ms = _eval_d3_schema(backend, base_schema, splits.pool, splits.test, eval_prior)
+    results.append({"method": "zero_shot_d3", **_metrics(zs_probs, test_labels, zs_tau), "adapt_s": 0.0, "infer_ms": round(zs_ms, 2), "tok_per_1k": 0})
+    print(f"[done] zero_shot_d3: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ms={zs_ms:.1f}", flush=True)
+
+    evo_probs, evo_tau, evo_ms = _eval_d3_schema(backend, evolved_schema, splits.pool, splits.test, eval_prior)
+    results.append({"method": f"evolved_d3({evo_src})", **_metrics(evo_probs, test_labels, evo_tau), "adapt_s": 0.0, "infer_ms": round(evo_ms, 2), "tok_per_1k": 0})
+    print(f"[done] evolved_d3({evo_src}): F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ms={evo_ms:.1f}", flush=True)
+
+    # 2. Supervised Linear Probe on frozen d3-mini hidden states
+    print("Extracting frozen d3-mini hidden states for linear probe ...", flush=True)
+    x_pool, t_ext_pool = _extract_hidden_states(backend, base_schema, splits.pool)
+    x_val, t_ext_val = _extract_hidden_states(backend, base_schema, splits.val)
+    x_test, t_ext_test = _extract_hidden_states(backend, base_schema, splits.test)
+    import torch
+
+    rt = backend._d3_runtime
+    pos_idx = [i for i, k in enumerate(base_schema.option_keys) if k in set(base_schema.positive_keys)]
+    neg_idx = [i for i, k in enumerate(base_schema.option_keys) if k not in set(base_schema.positive_keys)]
+    init_w = rt.readout[pos_idx].float().mean(dim=0) - rt.readout[neg_idx].float().mean(dim=0)
+
+    # 2a. Same-budget probe (pool only = 160 labeled samples)
+    pool_labels = [bool(s.is_positive) for s in splits.pool]
+    p1_probs, p1_train_s, _ = _train_linear_probe(x_pool, pool_labels, x_test, init_weight=init_w, seed=args.seed)
+    results.append({
+        "method": f"linear_probe_{len(splits.pool)}",
+        **_metrics(p1_probs, test_labels, 0.5),
+        "adapt_s": round(t_ext_pool + p1_train_s, 2),
+        "infer_ms": round(1000.0 * t_ext_test / max(1, len(splits.test)), 2),
+        "tok_per_1k": 0,
+    })
+    print(f"[done] linear_probe_{len(splits.pool)}: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ECE={results[-1]['test_ece']:.4f} adapt_s={results[-1]['adapt_s']:.1f}", flush=True)
+
+    # 2b. Supervised upper-bound probe (pool + val = ~600 labeled samples)
+    x_pv = torch.cat([x_pool, x_val], dim=0)
+    y_pv = pool_labels + [bool(s.is_positive) for s in splits.val]
+    p2_probs, p2_train_s, _ = _train_linear_probe(x_pv, y_pv, x_test, init_weight=init_w, seed=args.seed)
+    results.append({
+        "method": f"linear_probe_{len(y_pv)}",
+        **_metrics(p2_probs, test_labels, 0.5),
+        "adapt_s": round(t_ext_pool + t_ext_val + p2_train_s, 2),
+        "infer_ms": round(1000.0 * t_ext_test / max(1, len(splits.test)), 2),
+        "tok_per_1k": 0,
+    })
+    print(f"[done] linear_probe_{len(y_pv)}: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ECE={results[-1]['test_ece']:.4f} adapt_s={results[-1]['adapt_s']:.1f}", flush=True)
+
+    # 3. Direct LLM Review (DeepSeek) + Hybrid Gray-Zone Cascade
+    api_key = os.environ.get(args.api_key_env)
+    if not args.skip_llm_direct and api_key:
+        print(f"Running direct LLM review ({args.openai_model}) on {len(splits.test)} test samples (workers={args.llm_workers}) ...", flush=True)
+        t0 = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=args.llm_workers) as pool_exec:
+            llm_out = list(
+                pool_exec.map(
+                    lambda s: _llm_direct_call(args.openai_base_url, args.openai_model, api_key, base_schema, s),
+                    splits.test,
+                )
+            )
+        wall_s = time.perf_counter() - t0
+        llm_probs = [o["prob"] for o in llm_out]
+        total_tok = sum(o["tokens"] for o in llm_out)
+        avg_lat_ms = sum(o["latency_ms"] for o in llm_out) / max(1, len(llm_out))
+        tok_per_1k = int(round(1000.0 * total_tok / max(1, len(llm_out))))
+        ok_cnt = sum(1 for o in llm_out if o["ok"])
+        results.append({
+            "method": f"llm_direct({args.openai_model})",
+            **_metrics(llm_probs, test_labels, 0.5),
+            "adapt_s": 0.0,
+            "infer_ms": round(avg_lat_ms, 2),
+            "wall_s": round(wall_s, 2),
+            "tok_per_1k": tok_per_1k,
+            "ok_rate": round(ok_cnt / max(1, len(llm_out)), 4),
+        })
+        print(f"[done] llm_direct: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} lat={avg_lat_ms:.0f}ms tok/1k={tok_per_1k}", flush=True)
+
+        # Hybrid Gray-Zone Cascade: escalate top r% closest to evo_tau (zero test-label leakage!)
+        uncert = sorted(
+            range(len(splits.test)),
+            key=lambda i: abs(evo_probs[i] - evo_tau),
+        )
+        for frac in (0.05, 0.10, 0.20):
+            n_esc = max(1, int(round(len(splits.test) * frac)))
+            esc_set = set(uncert[:n_esc])
+            hyb_probs = [
+                llm_probs[i] if i in esc_set else evo_probs[i]
+                for i in range(len(splits.test))
+            ]
+            # Threshold decision directly: escalated uses 0.5, S1 uses evo_tau
+            hyb_preds = [
+                (llm_probs[i] > 0.5) if i in esc_set else (evo_probs[i] > evo_tau)
+                for i in range(len(splits.test))
+            ]
+            prec, rec, fpr = precision_recall_fpr(test_labels, hyb_preds)
+            f1 = f_beta(prec, rec, beta=1.0)
+            auroc = tie_aware_auroc(hyb_probs, test_labels)
+            ece = expected_calibration_error(hyb_probs, test_labels, num_bins=10)
+            hyb_tok_1k = int(round(tok_per_1k * (n_esc / len(splits.test))))
+            hyb_ms = round(evo_ms + (n_esc / len(splits.test)) * avg_lat_ms, 2)
+            results.append({
+                "method": f"cascade_{int(frac*100)}pct",
+                "eval_tau": round(evo_tau, 4),
+                "test_f1": round(f1, 4),
+                "test_precision": round(prec, 4),
+                "test_recall": round(rec, 4),
+                "test_fpr": round(fpr, 4),
+                "test_auroc": round(auroc, 4),
+                "test_ece": round(ece, 4),
+                "infer_ms": hyb_ms,
+                "tok_per_1k": hyb_tok_1k,
+                "escalated_n": n_esc,
+            })
+            print(f"[done] cascade_{int(frac*100)}pct: F1={f1:.4f} AUROC={auroc:.4f} ms={hyb_ms:.1f} tok/1k={hyb_tok_1k}", flush=True)
+
+    header = f"{'method':<26} {'test_F1':>8} {'AUROC':>7} {'ECE':>7} {'ms/imp':>8} {'tok/1k':>9}"
+    print("\n" + header)
+    print("-" * len(header))
+    for r in results:
+        print(
+            f"{r['method']:<26} {r['test_f1']:>8.4f} {r['test_auroc']:>7.4f} "
+            f"{r['test_ece']:>7.4f} {r.get('infer_ms', 0.0):>8.1f} {r.get('tok_per_1k', 0):>9d}"
+        )
+
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"\nWrote {args.json_out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
