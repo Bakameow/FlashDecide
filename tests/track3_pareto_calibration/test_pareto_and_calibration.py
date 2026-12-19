@@ -279,6 +279,20 @@ class TestCascadeRouter(unittest.TestCase):
         if band.tau_high > band.tau_low:
             self.assertEqual(router.route(mid, band), "system2")
 
+        # Zero-budget boundary aligns strictly with p > tau_star
+        zero_router = GrayZoneCascadeRouter(prod_prior=0.5, budget=0.0)
+        zero_band = zero_router.calibrate_band(0.5, samples, evaluation)
+        self.assertEqual(zero_band.tau_low, 0.5)
+        self.assertEqual(zero_band.tau_high, 0.5)
+        self.assertEqual(zero_router.route(0.5, zero_band), "system1_reject")
+        self.assertEqual(zero_router.route(0.5001, zero_band), "system1_accept")
+
+        # Rail-saturation guard terminates cleanly when max_width > 1.0 and budget == 1.0
+        full_router = GrayZoneCascadeRouter(prod_prior=0.5, budget=1.0, max_width=2.0)
+        full_band = full_router.calibrate_band(0.5, samples, evaluation)
+        self.assertEqual(full_band.tau_low, 0.0)
+        self.assertEqual(full_band.tau_high, 1.0)
+
     def test_reservoir_bounded_and_seeded(self) -> None:
         from flashdecide_evo.calibration import BoundedReservoirSampler
 

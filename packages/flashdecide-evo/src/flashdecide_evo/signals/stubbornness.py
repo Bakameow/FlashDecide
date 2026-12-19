@@ -10,7 +10,7 @@ baseline with no decay).
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Dict, Mapping, Tuple
 
 __all__ = ["StubbornnessTracker"]
 
@@ -30,8 +30,8 @@ class StubbornnessTracker:
     def observe_pair(
         self, neg_sample_id: str, pos_sample_id: str, old_margin: float, new_margin: float
     ) -> bool:
-        """Update both samples of one pair; returns whether it improved."""
-        improved = (new_margin - old_margin) >= self.min_margin
+        """Update both samples of one pair; returns whether violation margin shrank by >= min_margin."""
+        improved = (old_margin - new_margin) >= self.min_margin
         for sample_id in (neg_sample_id, pos_sample_id):
             if improved:
                 self._counts[sample_id] = max(0, self.count(sample_id) - 1)
@@ -46,3 +46,6 @@ class StubbornnessTracker:
 
     def snapshot(self) -> Dict[str, int]:
         return dict(self._counts)
+
+    def load_snapshot(self, counts: Mapping[str, int]) -> None:
+        self._counts = {str(k): max(0, int(v)) for k, v in counts.items()}

@@ -121,6 +121,23 @@ class TestStubbornnessNoiseDecay(unittest.TestCase):
         hits = [p for round_pairs in selected for p in round_pairs if p.split("->")[1] in flipped]
         self.assertTrue(hits, "baseline lambda=1.0 should keep selecting noisy pairs")
 
+    def test_observe_pair_margin_shrinkage_and_snapshot(self) -> None:
+        tracker = StubbornnessTracker(decay_lambda=0.6, min_margin=0.05)
+        # Stagnant or worsening violation margin -> not improved -> count increments
+        self.assertFalse(tracker.observe_pair("n1", "p1", 0.50, 0.50))
+        self.assertEqual(tracker.count("n1"), 1)
+        self.assertEqual(tracker.count("p1"), 1)
+        self.assertFalse(tracker.observe_pair("n1", "p1", 0.50, 0.70))
+        self.assertEqual(tracker.count("n1"), 2)
+        # Violation margin shrinks from 0.70 to 0.20 (delta = +0.50 >= 0.05) -> improved!
+        self.assertTrue(tracker.observe_pair("n1", "p1", 0.70, 0.20))
+        self.assertEqual(tracker.count("n1"), 1)
+        self.assertEqual(tracker.count("p1"), 1)
+        snap = tracker.snapshot()
+        restored = StubbornnessTracker(decay_lambda=0.6, min_margin=0.05)
+        restored.load_snapshot(snap)
+        self.assertEqual(restored.snapshot(), snap)
+
 
 class TestSharedSampleMerge(unittest.TestCase):
     def test_matches_patent_eq5(self) -> None:

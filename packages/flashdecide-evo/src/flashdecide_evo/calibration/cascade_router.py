@@ -108,6 +108,8 @@ class GrayZoneCascadeRouter:
         evaluation: BatchEvaluationResult,
     ) -> CascadeBand:
         """Asymmetric expansion around tau_star under the traffic budget."""
+        if self.budget <= 0.0:
+            return CascadeBand(tau_star, tau_star, 0.0)
         tau_low = tau_high = tau_star
         fraction = self.weighted_gray_fraction(samples, evaluation, tau_low, tau_high)
         if fraction > self.budget + 1e-12:
@@ -134,8 +136,8 @@ class GrayZoneCascadeRouter:
 
     # ------------------------------------------------------------------ #
     def route(self, q: float, band: CascadeBand) -> str:
-        """``system1_accept`` / ``system1_reject`` / ``system2``."""
-        if q >= band.tau_high:
+        """``system1_accept`` / ``system1_reject`` / ``system2`` (consistent with ``p > tau``)."""
+        if q > band.tau_high:
             return "system1_accept"
         if q <= band.tau_low:
             return "system1_reject"
