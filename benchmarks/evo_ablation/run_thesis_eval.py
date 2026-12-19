@@ -186,6 +186,7 @@ def main() -> int:
     parser.add_argument("--openai-model", default="deepseek-chat")
     parser.add_argument("--api-key-env", default="ANTHROPIC_AUTH_TOKEN")
     parser.add_argument("--max-samples", type=int, default=240)
+    parser.add_argument("--test-fraction", type=float, default=0.25)
     parser.add_argument("--pool-size", type=int, default=80)
     parser.add_argument("--batch-size-evo", type=int, default=24)
     parser.add_argument("--anchor-size", type=int, default=24)
@@ -219,7 +220,7 @@ def main() -> int:
         pool_size=min(args.pool_size, max(8, len(subset) // 2)),
         anchor_size=min(args.anchor_size, max(4, len(subset) // 8)),
         num_val_folds=3,
-        test_fraction=0.25,
+        test_fraction=args.test_fraction,
     )
     splits.assert_hygiene()
     print(
