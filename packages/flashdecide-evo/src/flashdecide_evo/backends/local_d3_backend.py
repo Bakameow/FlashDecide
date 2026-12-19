@@ -54,7 +54,7 @@ class LocalD3TransformersBackend(DecisionBackend):
         device: str = "cuda",
         dtype: str = "bfloat16",
         template_id: str = "d3-code-readout-v1",
-        batch_size: int = 16,
+        batch_size: int = 8,
     ) -> None:
         try:
             import torch
@@ -69,7 +69,10 @@ class LocalD3TransformersBackend(DecisionBackend):
             raise ValueError("batch_size must be >= 1.")
 
         self._torch = torch
-        self.device = device
+        if str(device) == "cuda":
+            idx = torch.cuda.current_device() if torch.cuda.is_available() else 0
+            device = f"cuda:{idx}"
+        self.device = str(device)
         self.batch_size = int(batch_size)
         self.template_id = template_id
         self.renderer = AnswerCodePromptRenderer()
