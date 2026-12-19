@@ -1,0 +1,27 @@
+{
+  "pack_id": "covert_ads_cn_v1",
+  "description": "Covert advertisement detection on Red-Note style posts (CHASM, zh-CN, binary).",
+  "dataset": "/data1/uburst/ylm/jev/data/chasm/chasm_test_1_2img.jsonl",
+  "positive_labels": ["ad"],
+  "state_fields": ["title", "description", "comments"],
+  "eval_prior": 0.5,
+  "prod_prior": 0.005,
+  "initial_schema": {
+    "schema_id": "covert_ads_cn",
+    "version": 0,
+    "task_instruction": "判断这条小红书帖子是否属于隐性广告，也就是软广、带货或商业推广。",
+    "option_keys": ["ad", "organic"],
+    "option_weights": {"ad": 1.0, "organic": 0.0},
+    "option_descriptions": {
+      "ad": "帖子包含品牌推广、带货、商业合作或明显的购买引导。",
+      "organic": "普通分享内容，无商业推广意图。"
+    },
+    "readout": {
+      "mode": "answer_code",
+      "answer_codes": {"ad": "A", "organic": "B"},
+      "template_id": "chatml_decision_v1"
+    },
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}

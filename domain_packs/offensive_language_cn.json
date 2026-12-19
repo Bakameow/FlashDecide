@@ -1,0 +1,27 @@
+{
+  "pack_id": "offensive_language_cn_v1",
+  "description": "Offensive language detection (COLD, zh-CN, binary).",
+  "dataset": "/data1/uburst/ylm/jev/data/cold/cold_test.jsonl",
+  "positive_labels": ["offensive"],
+  "state_fields": ["text"],
+  "eval_prior": 0.5,
+  "prod_prior": 0.01,
+  "initial_schema": {
+    "schema_id": "offensive_language_cn",
+    "version": 0,
+    "task_instruction": "判断这条中文网络评论是否属于攻击性语言，即辱骂、人身攻击或针对群体的攻击。",
+    "option_keys": ["offensive", "safe"],
+    "option_weights": {"offensive": 1.0, "safe": 0.0},
+    "option_descriptions": {
+      "offensive": "包含辱骂、侮辱、人身攻击，或针对群体的攻击性言论。",
+      "safe": "常规表达，不含攻击性内容。"
+    },
+    "readout": {
+      "mode": "answer_code",
+      "answer_codes": {"offensive": "A", "safe": "B"},
+      "template_id": "chatml_decision_v1"
+    },
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}
