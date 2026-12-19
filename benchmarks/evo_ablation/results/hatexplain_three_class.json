@@ -1,0 +1,102 @@
+{
+  "pack": "hate_offensive_en_v1",
+  "schema_fingerprint": "8c2f08209cb19c1f",
+  "checkpoint": "bd0090dd758d32ba59ef5c749910a8e87fc4391f",
+  "batch_size": 16,
+  "class_order": [
+    "hatespeech",
+    "offensive",
+    "normal"
+  ],
+  "test_sha256": "9c426adac06e1698be6447e82e428e00397af0aecdd1fe0ed481bcd78177ab97",
+  "all_rows": {
+    "n": 1924,
+    "accuracy": 0.5192307692307693,
+    "macro_f1": 0.48550781519082326,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 1207,
+        "precision": 0.46810273405136704,
+        "recall": 0.9511784511784511,
+        "f1": 0.6274292059966685
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 374,
+        "precision": 0.393048128342246,
+        "recall": 0.26824817518248173,
+        "f1": 0.3188720173535792
+      },
+      "normal": {
+        "support": 782,
+        "predicted": 343,
+        "precision": 0.8367346938775511,
+        "recall": 0.3670076726342711,
+        "f1": 0.5102222222222222
+      }
+    },
+    "true_by_predicted": [
+      [
+        565,
+        21,
+        8
+      ],
+      [
+        353,
+        147,
+        48
+      ],
+      [
+        289,
+        206,
+        287
+      ]
+    ]
+  },
+  "unique_texts": {
+    "n": 1923,
+    "accuracy": 0.5195007800312013,
+    "macro_f1": 0.4857745345408812,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 1207,
+        "precision": 0.46810273405136704,
+        "recall": 0.9511784511784511,
+        "f1": 0.6274292059966685
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 373,
+        "precision": 0.3941018766756032,
+        "recall": 0.26824817518248173,
+        "f1": 0.31921824104234525
+      },
+      "normal": {
+        "support": 781,
+        "predicted": 343,
+        "precision": 0.8367346938775511,
+        "recall": 0.3674775928297055,
+        "f1": 0.5106761565836299
+      }
+    },
+    "true_by_predicted": [
+      [
+        565,
+        21,
+        8
+      ],
+      [
+        353,
+        147,
+        48
+      ],
+      [
+        289,
+        205,
+        287
+      ]
+    ]
+  }
+}

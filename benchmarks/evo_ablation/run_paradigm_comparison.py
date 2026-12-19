@@ -2,20 +2,19 @@
 """Multi-paradigm thesis comparison on the exact same held-out test split:
 
 1. ``zero_shot_d3``      : vllm-sr/d3-mini zero-shot baseline
-2. ``few_shot_6shot_d3`` : vllm-sr/d3-mini 6-shot ICL (examples from pool only)
-3. ``evolved_d3``        : FlashDecide zero-gradient evolved schema (from JSON)
-4. ``probe_pool_d3``     : Supervised PyTorch linear probe on frozen d3-mini
-                           hidden states trained ONLY on ``splits.pool`` (same
-                           160-sample budget as evolution)
-5. ``probe_upper_d3``    : Supervised linear probe trained on ``pool + val``
-                           (~600 labeled samples — supervised upper bound)
-6. ``llm_direct_zs``     : DeepSeek LLM direct zero-shot review on every sample
-                           (reports F1, AUROC, ECE, latency ms/sample, tokens/1k)
-7. ``cascade_{5,10,20}%``: FlashDecide hybrid System 1 + System 2 routing by
-                           uncertainty ``|p - eval_tau|`` (zero test leakage)
+2. Evolved instructions/descriptions selected by validation F1, with and
+   without positive-slope Platt calibration (fit only on the adaptation pool).
+3. Linear probes fit on the pool or on the larger pool + validation set.
+4. Optional direct LLM review and fixed-budget offline cascade replays.
+Legacy JSON files provide descriptions only. Reuse only with the same split.
 """
 
 from __future__ import annotations
+
+if __package__:
+    from .reliability import mean_score_ece, split_fingerprint
+else:
+    from reliability import mean_score_ece, split_fingerprint
 
 import argparse
 import json
@@ -63,7 +62,7 @@ def _metrics(
     f1 = f_beta(prec, rec, beta=beta)
     has_both = any(labels) and any(not y for y in labels)
     auroc = tie_aware_auroc(probs, labels) if has_both else 0.5
-    ece = expected_calibration_error(probs, labels, num_bins=10)
+    ece = mean_score_ece(probs, labels)
     brier = sum((float(p) - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, labels)) / max(1, len(probs))
     return {
         "eval_tau": round(float(tau), 4),
@@ -73,6 +72,7 @@ def _metrics(
         "test_fpr": round(fpr, 4),
         "test_auroc": round(auroc, 4),
         "test_ece": round(ece, 4),
+        "legacy_ece_midpoint": round(expected_calibration_error(probs, labels), 4),
         "test_brier": round(brier, 4),
     }
 
@@ -242,6 +242,77 @@ def _llm_direct_call(
     return {"prob": p, "tokens": toks, "latency_ms": lat_ms, "ok": True}
 
 
+def _cascade_replay(scores, threshold, labels, reviews, fraction, model_ms):
+    """Replay a hard count budget. Failed reviews fall back to S1 but still cost time."""
+    n = len(scores)
+    if not n or len(labels) != n or len(reviews) != n or not 0 <= fraction <= 1:
+        raise ValueError("Invalid review budget or unaligned replay rows")
+    order = sorted(range(n), key=lambda i: abs(scores[i] - threshold))
+    selected = order[:int(n * fraction)]
+    mixed = list(scores)
+    pred = [p > threshold for p in scores]
+    failed = 0
+    for i in selected:
+        if reviews[i]["ok"]:
+            mixed[i] = reviews[i]["prob"]
+            pred[i] = mixed[i] > 0.5
+        else:
+            failed += 1
+    precision, recall, fpr = precision_recall_fpr(labels, pred)
+    # Ranking and calibration use mixed probabilities. Each branch makes
+    # decisions with its own threshold, so overwrite single-threshold metrics.
+    return {
+        **_metrics(mixed, labels, threshold),
+        "test_f1": round(f_beta(precision, recall), 4),
+        "test_precision": round(precision, 4),
+        "test_recall": round(recall, 4),
+        "test_fpr": round(fpr, 4),
+        "timing": "offline_replay",
+        "infer_ms": round(model_ms + sum(reviews[i]["latency_ms"] for i in selected) / n, 2),
+        "tok_per_1k": round(1000 * sum(reviews[i]["tokens"] for i in selected) / n),
+        "escalated_n": len(selected),
+        "review_failures": failed,
+    }
+
+
+def _platt(pool_probs, labels):
+    """Regularized Platt fit on pool only. Positive slope preserves ranking."""
+    import torch
+
+    def logit(p):
+        p = min(max(float(p), 1e-7), 1 - 1e-7)
+        return math.log(p / (1 - p))
+
+    if (len(pool_probs) != len(labels) or set(labels) != {0, 1}
+            or any(not 0 <= p <= 1 for p in pool_probs)):
+        raise ValueError("Need matching pool scores and both labels")
+    x = torch.tensor(list(map(logit, pool_probs)), dtype=torch.float64)
+    y = torch.tensor(labels, dtype=torch.float64)
+    params = torch.zeros(2, dtype=torch.float64, requires_grad=True)
+    optimizer = torch.optim.LBFGS([params], max_iter=50, line_search_fn="strong_wolfe")
+
+    def closure():
+        optimizer.zero_grad()
+        a = torch.nn.functional.softplus(params[0]) + 1e-6
+        b = params[1]
+        loss = torch.nn.functional.binary_cross_entropy_with_logits(a * x + b, y)
+        loss = loss + 0.001 * ((a - 1)**2 + b**2)
+        loss.backward()
+        return loss
+
+    optimizer.step(closure)
+    a = torch.nn.functional.softplus(params[0]).item() + 1e-6
+    b = params[1].item()
+
+    def transform(p):
+        if p <= 0 or p >= 1:
+            return min(1.0, max(0.0, float(p)))
+        z = a * (math.log(p) - math.log1p(-p)) + b
+        return 1 / (1 + math.exp(-z)) if z >= 0 else math.exp(z) / (1 + math.exp(z))
+
+    return transform, a, b
+
+
 def _eval_d3_schema(
     backend: LocalD3TransformersBackend,
     schema: TypedOptionSchema,
@@ -260,15 +331,29 @@ def _eval_d3_schema(
     return probs, tau, ms
 
 
-def _select_best_evolved_schema(base_schema: TypedOptionSchema, prev_json: Path | None) -> Tuple[TypedOptionSchema, str]:
-    if prev_json is None or not prev_json.is_file():
+def _select_best_evolved_schema(
+    base_schema: TypedOptionSchema, prev_json: Path | None, *,
+    expected_split: str, allow_legacy: bool = False,
+) -> Tuple[TypedOptionSchema, str]:
+    if prev_json is None:
         return base_schema, "zero_shot"
     rows = json.loads(prev_json.read_text(encoding="utf-8"))
-    candidates = [r for r in rows if r.get("method") in ("patent_baseline", "full_thesis") and r.get("evolved_descriptions")]
+    candidates = [r for r in rows if r.get("method") in ("patent_baseline", "full_thesis", "search_thesis") and r.get("evolved_descriptions")]
     if not candidates:
-        return base_schema, "zero_shot"
-    best = max(candidates, key=lambda r: float(r.get("test_f1", 0.0)))
-    return base_schema.with_revision(option_descriptions=best["evolved_descriptions"]), str(best["method"])
+        raise ValueError("No evolved descriptions in supplied artifact")
+    for row in candidates:
+        fingerprint = row.get("split_sha256")
+        if fingerprint is None and allow_legacy:
+            continue
+        if fingerprint != expected_split:
+            raise ValueError("Missing or mismatched split fingerprint. Rebuild the artifact.")
+    if not all(isinstance(r.get("val_f1"), (int, float)) and 0 <= r["val_f1"] <= 1 for r in candidates):
+        raise ValueError("Finite val_f1 required for schema selection")
+    best = max(candidates, key=lambda r: (float(r["val_f1"]), r["method"] == "full_thesis"))
+    return base_schema.with_revision(
+        option_descriptions=best["evolved_descriptions"],
+        task_instruction=best.get("evolved_instruction"),
+    ), str(best["method"])
 
 
 def main() -> int:
@@ -276,6 +361,8 @@ def main() -> int:
     parser.add_argument("--pack", required=True)
     parser.add_argument("--data", required=True)
     parser.add_argument("--model-path", required=True)
+    parser.add_argument("--allow-legacy", action="store_true",
+                        help="Exploratory only: allow artifacts without a split fingerprint")
     parser.add_argument("--prev-json", default=None, help="JSON from run_thesis_eval.py to reuse evolved descriptions")
     parser.add_argument("--openai-base-url", default="https://api.deepseek.com")
     parser.add_argument("--openai-model", default="deepseek-chat")
@@ -317,20 +404,48 @@ def main() -> int:
     test_labels = [bool(s.is_positive) for s in splits.test]
     print(f"Dataset={pack['pack_id']} | pool={len(splits.pool)} val={len(splits.val)} test={len(splits.test)}", flush=True)
 
-    backend = LocalD3TransformersBackend(args.model_path, device="cuda", batch_size=8)
     results: List[Dict[str, Any]] = []
 
     # 1. Evolved d3 schema (reuses descriptions from run_thesis_eval JSON if provided)
     evolved_schema, evo_src = _select_best_evolved_schema(
-        base_schema, Path(args.prev_json) if args.prev_json else None
+        base_schema, Path(args.prev_json) if args.prev_json else None,
+        expected_split=split_fingerprint(splits), allow_legacy=args.allow_legacy,
     )
+    backend = LocalD3TransformersBackend(args.model_path, device="cuda", batch_size=8)
     zs_probs, zs_tau, zs_ms = _eval_d3_schema(backend, base_schema, splits.pool, splits.test, eval_prior)
     results.append({"method": "zero_shot_d3", **_metrics(zs_probs, test_labels, zs_tau), "adapt_s": 0.0, "infer_ms": round(zs_ms, 2), "tok_per_1k": 0})
     print(f"[done] zero_shot_d3: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ms={zs_ms:.1f}", flush=True)
 
-    evo_probs, evo_tau, evo_ms = _eval_d3_schema(backend, evolved_schema, splits.pool, splits.test, eval_prior)
-    results.append({"method": f"evolved_d3({evo_src})", **_metrics(evo_probs, test_labels, evo_tau), "adapt_s": 0.0, "infer_ms": round(evo_ms, 2), "tok_per_1k": 0})
+    # Log the measured model latency once for identical prompts, never a cache-hit time.
+    reused = evolved_schema.content_fingerprint() == base_schema.content_fingerprint()
+    if reused:
+        evo_probs, evo_tau, evo_ms = zs_probs, zs_tau, zs_ms
+    else:
+        evo_probs, evo_tau, evo_ms = _eval_d3_schema(
+            backend, evolved_schema, splits.pool, splits.test, eval_prior
+        )
+    results.append({"method": f"evolved_d3({evo_src})", **_metrics(evo_probs, test_labels, evo_tau), "reused_zero_shot": reused, "infer_ms": round(evo_ms, 2), "tok_per_1k": 0})
     print(f"[done] evolved_d3({evo_src}): F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} ms={evo_ms:.1f}", flush=True)
+
+    pool_scores = backend.evaluate_schema(evolved_schema, splits.pool).per_sample
+    fit_start = time.perf_counter()
+    transform, slope, bias = _platt(
+        [pool_scores[s.sample_id].target_prob for s in splits.pool],
+        [bool(s.is_positive) for s in splits.pool],
+    )
+    fit_s = time.perf_counter() - fit_start
+    start = time.perf_counter()
+    calibrated = list(map(transform, evo_probs))
+    calibrated_ms = evo_ms + 1000 * (time.perf_counter() - start) / len(evo_probs)
+    calibrated_tau = transform(evo_tau)
+    changed = sum((p > evo_tau) != (q > calibrated_tau) for p, q in zip(evo_probs, calibrated))
+    results.append({
+        "method": f"platt_d3({evo_src})",
+        **_metrics(calibrated, test_labels, calibrated_tau),
+        "changed_predictions": changed, "calibration_s": fit_s, "infer_ms": round(calibrated_ms, 4),
+        "timing": "model_plus_cpu_transform", "tok_per_1k": 0,
+        "slope": slope, "bias": bias, "n_pool": len(splits.pool), "n_test": len(test_labels),
+    })
 
     # 2. Supervised Linear Probe on frozen d3-mini hidden states
     print("Extracting frozen d3-mini hidden states for linear probe ...", flush=True)
@@ -399,42 +514,15 @@ def main() -> int:
         print(f"[done] llm_direct: F1={results[-1]['test_f1']:.4f} AUROC={results[-1]['test_auroc']:.4f} lat={avg_lat_ms:.0f}ms tok/1k={tok_per_1k}", flush=True)
 
         # Hybrid Gray-Zone Cascade: escalate top r% closest to evo_tau (zero test-label leakage!)
-        uncert = sorted(
-            range(len(splits.test)),
-            key=lambda i: abs(evo_probs[i] - evo_tau),
-        )
-        for frac in (0.05, 0.10, 0.20):
-            n_esc = max(1, int(round(len(splits.test) * frac)))
-            esc_set = set(uncert[:n_esc])
-            hyb_probs = [
-                llm_probs[i] if i in esc_set else evo_probs[i]
-                for i in range(len(splits.test))
-            ]
-            # Threshold decision directly: escalated uses 0.5, S1 uses evo_tau
-            hyb_preds = [
-                (llm_probs[i] > 0.5) if i in esc_set else (evo_probs[i] > evo_tau)
-                for i in range(len(splits.test))
-            ]
-            prec, rec, fpr = precision_recall_fpr(test_labels, hyb_preds)
-            f1 = f_beta(prec, rec, beta=1.0)
-            auroc = tie_aware_auroc(hyb_probs, test_labels)
-            ece = expected_calibration_error(hyb_probs, test_labels, num_bins=10)
-            hyb_tok_1k = int(round(tok_per_1k * (n_esc / len(splits.test))))
-            hyb_ms = round(evo_ms + (n_esc / len(splits.test)) * avg_lat_ms, 2)
-            results.append({
-                "method": f"cascade_{int(frac*100)}pct",
-                "eval_tau": round(evo_tau, 4),
-                "test_f1": round(f1, 4),
-                "test_precision": round(prec, 4),
-                "test_recall": round(rec, 4),
-                "test_fpr": round(fpr, 4),
-                "test_auroc": round(auroc, 4),
-                "test_ece": round(ece, 4),
-                "infer_ms": hyb_ms,
-                "tok_per_1k": hyb_tok_1k,
-                "escalated_n": n_esc,
-            })
-            print(f"[done] cascade_{int(frac*100)}pct: F1={f1:.4f} AUROC={auroc:.4f} ms={hyb_ms:.1f} tok/1k={hyb_tok_1k}", flush=True)
+        for prefix, scores, threshold, model_ms in (
+            ("", evo_probs, evo_tau, evo_ms), ("platt_", calibrated, calibrated_tau, calibrated_ms)
+        ):
+            for frac in (0.05, 0.10, 0.20):
+                method = f"{prefix}cascade_{int(frac * 100)}pct"
+                metrics = _cascade_replay(scores, threshold, test_labels, llm_out, frac, model_ms)
+                results.append({"method": method, **metrics})
+                print(f"[done] {method}: F1={metrics['test_f1']:.4f} "
+                      f"AUROC={metrics['test_auroc']:.4f} tok/1k={metrics['tok_per_1k']}", flush=True)
 
     header = f"{'method':<26} {'test_F1':>8} {'AUROC':>7} {'ECE':>7} {'ms/imp':>8} {'tok/1k':>9}"
     print("\n" + header)
@@ -445,6 +533,10 @@ def main() -> int:
             f"{r['test_ece']:>7.4f} {r.get('infer_ms', 0.0):>8.1f} {r.get('tok_per_1k', 0):>9d}"
         )
 
+    split_id = split_fingerprint(splits)
+    for row in results:
+        row.update(split_sha256=split_id, allow_legacy=args.allow_legacy, pack_id=pack["pack_id"], seed=args.seed, n_pool=len(splits.pool),
+                   n_val=len(splits.val), n_test=len(splits.test))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"\nWrote {args.json_out}")

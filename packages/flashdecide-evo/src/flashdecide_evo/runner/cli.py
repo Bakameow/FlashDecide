@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
 
@@ -26,7 +27,9 @@ from ..backends.openai_reflection_backend import (
 from ..config import EvolutionConfig
 from ..data.domain_loader import JevBenchJsonlLoader, JevBenchTaskSpec
 from ..data.pool import StratifiedPoolManager
+from .clauses import ClauseReflection
 from .engine import EvolutionRunner
+from .search import SearchConfig
 from .wal import JsonlWalStore
 
 
@@ -51,6 +54,7 @@ def build_runner(
     openai_base_url: str | None = None,
     openai_model: str | None = None,
     openai_api_key: str | None = None,
+    length_bucketing: bool = False,
 ) -> EvolutionRunner:
     positive_labels = tuple(pack.get("positive_labels", ()))
     loader = JevBenchJsonlLoader(
@@ -77,11 +81,11 @@ def build_runner(
     if backend_kind == "mock":
         backend = DeterministicMockDecisionBackend()
     elif backend_kind == "local":
-        from ..backends.local_d3_backend import LocalD3TransformersBackend
+        from .scheduled_d3 import ScheduledD3Backend
 
         if not model_path:
             raise ValueError("--model-path required for the local backend.")
-        backend = LocalD3TransformersBackend(model_path, device=device)
+        backend = ScheduledD3Backend(model_path, device=device, length_bucketing=length_bucketing)
     elif backend_kind == "http":
         from ..backends.http_decision_backend import HttpDecisionBackend
         from ..backends.renderers import AnswerCodePromptRenderer
@@ -92,7 +96,13 @@ def build_runner(
     else:
         raise ValueError(f"Unknown backend {backend_kind!r}.")
 
-    if reflection_kind == "mock":
+    wal = JsonlWalStore(wal_path)
+    if reflection_kind == "clauses":
+        if not isinstance(config, SearchConfig):
+            raise ValueError("Clause search requires --search-width")
+        config = replace(config, enable_crossover=False, max_constraint_retries=0)
+        reflection = ClauseReflection(schema, pack.get("clauses"), wal)
+    elif reflection_kind == "mock":
         reflection = DeterministicMockReflectionBackend()
     elif reflection_kind == "openai":
         if not (openai_base_url and openai_model):
@@ -110,7 +120,7 @@ def build_runner(
         initial_schema=schema,
         decision_backend=backend,
         reflection_backend=reflection,
-        wal=JsonlWalStore(wal_path),
+        wal=wal,
         pool_manager=manager,
     )
 
@@ -120,13 +130,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--pack", required=True, help="domain pack JSON path")
     parser.add_argument("--data", required=True, help="JevBench-format JSONL path")
     parser.add_argument("--config", default="patent_baseline", choices=["patent_baseline", "full_thesis"])
+    parser.add_argument("--search-width", type=int, default=0,
+                        help="Enable pool-only edit search (0 off, 4 recommended)")
+    parser.add_argument("--max-pool-fpr", type=float, default=1.0,
+                        help="Reject edits exceeding this out-of-fold FPR on the adaptation pool")
     parser.add_argument("--wal", required=True)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--max-rounds", type=int, default=None)
     parser.add_argument("--backend", default="mock", choices=["mock", "local", "http"])
     parser.add_argument("--model-path", default=None, help="HF repo or local path for --backend local")
+    parser.add_argument("--length-bucketing", action="store_true",
+                        help="Sort local evaluation by approximate length (may change BF16 roundoff)")
     parser.add_argument("--device", default="cuda")
-    parser.add_argument("--reflection", default="mock", choices=["mock", "openai"])
+    parser.add_argument("--reflection", default="mock", choices=["mock", "openai", "clauses"])
     parser.add_argument("--openai-base-url", default=None)
     parser.add_argument("--openai-model", default=None)
     parser.add_argument("--artifact-out", default=None)
@@ -150,6 +166,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.max_rounds is not None:
         config = type(config)(**{**config.__dict__, "max_rounds": args.max_rounds})
 
+    if args.max_pool_fpr != 1.0 and not args.search_width:
+        parser.error("--max-pool-fpr requires --search-width")
+    if args.search_width:
+        config = SearchConfig(**config.__dict__, search_width=args.search_width,
+                              max_pool_fpr=args.max_pool_fpr)
     runner = build_runner(
         config=config,
         pack=pack,
@@ -159,6 +180,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         reflection_kind=args.reflection,
         model_path=args.model_path,
         device=args.device,
+        length_bucketing=args.length_bucketing,
         openai_base_url=args.openai_base_url,
         openai_model=args.openai_model,
     )

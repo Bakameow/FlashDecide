@@ -1,0 +1,166 @@
+[
+  {
+    "method": "zero_shot",
+    "eval_tau": 0.1854,
+    "test_f1": 0.7794,
+    "test_precision": 0.7395,
+    "test_recall": 0.8238,
+    "test_fpr": 0.2705,
+    "test_auroc": 0.8616,
+    "test_ece": 0.1665,
+    "test_brier": 0.1939,
+    "infer_ms_per_sample": 57.84,
+    "n_test": 400,
+    "adapt_time_s": 33.05,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "few_shot_6shot",
+    "eval_tau": 0.1837,
+    "test_f1": 0.8009,
+    "test_precision": 0.738,
+    "test_recall": 0.8756,
+    "test_fpr": 0.2899,
+    "test_auroc": 0.8632,
+    "test_ece": 0.158,
+    "test_brier": 0.1919,
+    "infer_ms_per_sample": 129.89,
+    "n_test": 400,
+    "adapt_time_s": 72.13,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "patent_baseline",
+    "eval_tau": 0.1854,
+    "test_f1": 0.7794,
+    "test_precision": 0.7395,
+    "test_recall": 0.8238,
+    "test_fpr": 0.2705,
+    "test_auroc": 0.8616,
+    "test_ece": 0.1665,
+    "test_brier": 0.1939,
+    "infer_ms_per_sample": 0.0,
+    "n_test": 400,
+    "val_f1": 0.8235,
+    "prod_tau": 0.8077,
+    "cascade_band": [
+      0.8077,
+      0.8077
+    ],
+    "temp_alpha": 1.0,
+    "adapt_time_s": 159.44,
+    "s2_calls": 6,
+    "s2_prompt_tokens": 5281,
+    "s2_completion_tokens": 4457,
+    "s2_total_tokens": 9738,
+    "accepted_rounds": 0,
+    "rounds_run": 4,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.8018,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.8162,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": false,
+        "reason": "constraint_rejection_rollback",
+        "val_f1": 0.0,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7714,
+        "retries": 1,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "offensive": "包含辱骂、侮辱、人身攻击，或针对群体的攻击性言论。",
+      "safe": "常规表达，不含攻击性内容。"
+    }
+  },
+  {
+    "method": "full_thesis",
+    "eval_tau": 0.2483,
+    "test_f1": 0.7794,
+    "test_precision": 0.7395,
+    "test_recall": 0.8238,
+    "test_fpr": 0.2705,
+    "test_auroc": 0.8616,
+    "test_ece": 0.1365,
+    "test_brier": 0.1831,
+    "infer_ms_per_sample": 58.9,
+    "n_test": 400,
+    "val_f1": 0.8235,
+    "prod_tau": 0.7454,
+    "cascade_band": [
+      0.7454,
+      1.0
+    ],
+    "temp_alpha": 1.3359,
+    "adapt_time_s": 200.3,
+    "s2_calls": 5,
+    "s2_prompt_tokens": 4540,
+    "s2_completion_tokens": 3604,
+    "s2_total_tokens": 8144,
+    "accepted_rounds": 0,
+    "rounds_run": 4,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.8048,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.8017,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7992,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.8209,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "offensive": "包含辱骂、侮辱、人身攻击，或针对群体的攻击性言论。",
+      "safe": "常规表达，不含攻击性内容。"
+    }
+  }
+]

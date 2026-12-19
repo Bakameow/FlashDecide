@@ -15,12 +15,18 @@ temperature fitting, or few-shot demonstration sampling). Reports:
 
 from __future__ import annotations
 
+if __package__:
+    from .reliability import mean_score_ece, split_fingerprint
+else:
+    from reliability import mean_score_ece, split_fingerprint
+
 import argparse
 import json
 import os
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -48,6 +54,7 @@ from flashdecide_evo.pareto.metrics import (  # noqa: E402
     tie_aware_auroc,
 )
 from flashdecide_evo.runner.cli import load_domain_pack  # noqa: E402
+from flashdecide_evo.runner.search import SearchConfig
 from flashdecide_evo.runner.engine import EvolutionRunner  # noqa: E402
 from flashdecide_evo.runner.wal import JsonlWalStore  # noqa: E402
 from flashdecide_protocol import (  # noqa: E402
@@ -91,7 +98,7 @@ def _evaluate_test_metrics(
     f1 = f_beta(prec, rec, beta=beta)
     has_both = any(labels) and any(not y for y in labels)
     auroc = tie_aware_auroc(probs, labels) if has_both else 0.5
-    ece = expected_calibration_error(probs, labels, num_bins=10)
+    ece = mean_score_ece(probs, labels)
     brier = sum((p - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, labels)) / max(1, len(probs))
     return {
         "eval_tau": round(tau, 4),
@@ -101,6 +108,7 @@ def _evaluate_test_metrics(
         "test_fpr": round(fpr, 4),
         "test_auroc": round(auroc, 4),
         "test_ece": round(ece, 4),
+        "legacy_ece_midpoint": round(expected_calibration_error(probs, labels), 4),
         "test_brier": round(brier, 4),
         "infer_ms_per_sample": round(1000.0 * infer_s / max(1, len(test_samples)), 2),
         "n_test": len(labels),
@@ -197,9 +205,14 @@ def main() -> int:
     parser.add_argument("--max-edit-ratio", type=float, default=None)
     parser.add_argument("--max-anchor-kl", type=float, default=None)
     parser.add_argument("--early-stop-patience", type=int, default=None)
+    parser.add_argument("--search-width", type=int, default=0, help="Add bounded text search as an extra row")
+    parser.add_argument("--max-pool-fpr", type=float, default=1.0)
+    parser.add_argument("--length-bucketing", action="store_true")
     parser.add_argument("--json-out", default=None)
     args = parser.parse_args()
 
+    if not args.search_width and args.max_pool_fpr != 1.0:
+        parser.error("--max-pool-fpr requires --search-width")
     pack = load_domain_pack(args.pack)
     loader = JevBenchJsonlLoader(
         JevBenchTaskSpec(
@@ -231,12 +244,13 @@ def main() -> int:
     if args.backend == "mock":
         backend: DecisionBackend = DeterministicMockDecisionBackend()
     else:
-        from flashdecide_evo.backends.local_d3_backend import LocalD3TransformersBackend
+        from flashdecide_evo.runner.scheduled_d3 import ScheduledD3Backend
 
         if not args.model_path:
             raise ValueError("--model-path required for --backend local")
-        backend = LocalD3TransformersBackend(
-            args.model_path, device=args.device, batch_size=args.batch_size
+        backend = ScheduledD3Backend(
+            args.model_path, device=args.device, batch_size=args.batch_size,
+            length_bucketing=args.length_bucketing,
         )
 
     eval_prior = float(pack.get("eval_prior", 0.5))
@@ -279,10 +293,23 @@ def main() -> int:
     )
 
     # 3 & 4. Patent baseline & Full thesis
-    for name, base_cfg in [
+    methods = [
         ("patent_baseline", EvolutionConfig.patent_baseline(seed=args.seed, max_rounds=args.max_rounds)),
         ("full_thesis", EvolutionConfig.full_thesis(seed=args.seed)),
-    ]:
+    ]
+    if args.search_width:
+        methods.append(("search_thesis", SearchConfig(
+            seed=args.seed, search_width=args.search_width, max_pool_fpr=args.max_pool_fpr
+        )))
+    def timing_key(schema):
+        # The local evaluator caches raw logits independently of both temperatures.
+        if args.backend == "local":
+            schema = replace(schema, base_temperature=1.0, temp_scale_factor=1.0)
+        return schema.content_fingerprint()
+
+    timings = {timing_key(base_schema): zs_metrics["infer_ms_per_sample"],
+               timing_key(icl_schema): icl_metrics["infer_ms_per_sample"]}
+    for name, base_cfg in methods:
         cfg_kwargs = {
             **base_cfg.__dict__,
             "seed": args.seed,
@@ -322,6 +349,10 @@ def main() -> int:
         metrics = _evaluate_test_metrics(
             backend, artifact.schema, splits.pool, splits.test, eval_prior=eval_prior
         )
+        key = timing_key(artifact.schema)
+        metrics["reused_timing"] = key in timings
+        metrics["infer_ms_per_sample"] = timings.setdefault(key, metrics["infer_ms_per_sample"])
+        metrics["config_snapshot"] = artifact.config_snapshot
         round_trace = [
             {
                 "round": r.round_idx,
@@ -356,6 +387,7 @@ def main() -> int:
                 "accepted_rounds": len(artifact.accepted_rounds),
                 "rounds_run": artifact.rounds_run,
                 "round_trace": round_trace,
+                "evolved_instruction": artifact.schema.task_instruction,
                 "evolved_descriptions": dict(artifact.schema.option_descriptions),
             }
         )
@@ -374,6 +406,10 @@ def main() -> int:
             flush=True,
         )
 
+    split_id = split_fingerprint(splits)
+    for row in results:
+        row.update(backend=args.backend, reflection=args.reflection, seed=args.seed,
+                   length_bucketing=args.length_bucketing, split_sha256=split_id)
     if args.json_out:
         out_path = Path(args.json_out)
         out_path.parent.mkdir(parents=True, exist_ok=True)

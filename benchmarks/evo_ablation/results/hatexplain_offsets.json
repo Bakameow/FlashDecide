@@ -1,0 +1,210 @@
+{
+  "pack": "hate_offensive_en_v1",
+  "schema_fingerprint": "8c2f08209cb19c1f",
+  "checkpoint": "bd0090dd758d32ba59ef5c749910a8e87fc4391f",
+  "batch_size": 16,
+  "class_order": [
+    "hatespeech",
+    "offensive",
+    "normal"
+  ],
+  "test_sha256": "9c426adac06e1698be6447e82e428e00397af0aecdd1fe0ed481bcd78177ab97",
+  "all_rows": {
+    "n": 1924,
+    "accuracy": 0.5192307692307693,
+    "macro_f1": 0.48550781519082326,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 1207,
+        "precision": 0.46810273405136704,
+        "recall": 0.9511784511784511,
+        "f1": 0.6274292059966685
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 374,
+        "precision": 0.393048128342246,
+        "recall": 0.26824817518248173,
+        "f1": 0.3188720173535792
+      },
+      "normal": {
+        "support": 782,
+        "predicted": 343,
+        "precision": 0.8367346938775511,
+        "recall": 0.3670076726342711,
+        "f1": 0.5102222222222222
+      }
+    },
+    "true_by_predicted": [
+      [
+        565,
+        21,
+        8
+      ],
+      [
+        353,
+        147,
+        48
+      ],
+      [
+        289,
+        206,
+        287
+      ]
+    ]
+  },
+  "unique_texts": {
+    "n": 1923,
+    "accuracy": 0.5195007800312013,
+    "macro_f1": 0.4857745345408812,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 1207,
+        "precision": 0.46810273405136704,
+        "recall": 0.9511784511784511,
+        "f1": 0.6274292059966685
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 373,
+        "precision": 0.3941018766756032,
+        "recall": 0.26824817518248173,
+        "f1": 0.31921824104234525
+      },
+      "normal": {
+        "support": 781,
+        "predicted": 343,
+        "precision": 0.8367346938775511,
+        "recall": 0.3674775928297055,
+        "f1": 0.5106761565836299
+      }
+    },
+    "true_by_predicted": [
+      [
+        565,
+        21,
+        8
+      ],
+      [
+        353,
+        147,
+        48
+      ],
+      [
+        289,
+        205,
+        287
+      ]
+    ]
+  },
+  "calibration": {
+    "train_n": 15383,
+    "eligible": 15350,
+    "pool_size": 160,
+    "seed": 42,
+    "train_sha256": "76d788dd383bd76566f805b64eb101282e531c687a38b301d38cea2a37851c01",
+    "counts": {
+      "hatespeech": 52,
+      "offensive": 44,
+      "normal": 64
+    },
+    "log_offsets": {
+      "hatespeech": -2.2088969912164553,
+      "offensive": -0.7211524770296908,
+      "normal": 0.0
+    },
+    "iterations": 20
+  },
+  "adjusted_all_rows": {
+    "n": 1924,
+    "accuracy": 0.6283783783783784,
+    "macro_f1": 0.6150650566775296,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 687,
+        "precision": 0.6579330422125182,
+        "recall": 0.7609427609427609,
+        "f1": 0.7056986729117877
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 511,
+        "precision": 0.47162426614481406,
+        "recall": 0.4397810218978102,
+        "f1": 0.45514636449480644
+      },
+      "normal": {
+        "support": 782,
+        "predicted": 726,
+        "precision": 0.7107438016528925,
+        "recall": 0.659846547314578,
+        "f1": 0.6843501326259946
+      }
+    },
+    "true_by_predicted": [
+      [
+        452,
+        78,
+        64
+      ],
+      [
+        161,
+        241,
+        146
+      ],
+      [
+        74,
+        192,
+        516
+      ]
+    ]
+  },
+  "adjusted_unique_texts": {
+    "n": 1923,
+    "accuracy": 0.6287051482059283,
+    "macro_f1": 0.6153598264353813,
+    "per_class": {
+      "hatespeech": {
+        "support": 594,
+        "predicted": 687,
+        "precision": 0.6579330422125182,
+        "recall": 0.7609427609427609,
+        "f1": 0.7056986729117877
+      },
+      "offensive": {
+        "support": 548,
+        "predicted": 510,
+        "precision": 0.4725490196078431,
+        "recall": 0.4397810218978102,
+        "f1": 0.4555765595463138
+      },
+      "normal": {
+        "support": 781,
+        "predicted": 726,
+        "precision": 0.7107438016528925,
+        "recall": 0.6606914212548015,
+        "f1": 0.6848042468480424
+      }
+    },
+    "true_by_predicted": [
+      [
+        452,
+        78,
+        64
+      ],
+      [
+        161,
+        241,
+        146
+      ],
+      [
+        74,
+        191,
+        516
+      ]
+    ]
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "seed": 42,
+  "pack": "toxicity_cn_v1",
+  "split_sha256": "328a42d7a90dccedbe4b2aef59e931f142417f05003cd12b2752024d7e119bc7",
+  "proposal_file": null,
+  "max_rounds": 4,
+  "checkpoint": "bd0090dd758d32ba59ef5c749910a8e87fc4391f",
+  "seed_val_f1": 0.7281795511221945,
+  "clauses": {
+    "selection_val_f1": 0.7699115044247787,
+    "accepted_rounds": [
+      0
+    ],
+    "descriptions": {
+      "toxic": "包含侮辱、威胁、恶意攻击或有害的毒性表达。包括对群体的偏见、歧视和仇恨。",
+      "non_toxic": "正常表达，无毒性内容。"
+    },
+    "rounds": [
+      "monotonic_improvement",
+      "no_pool_improvement",
+      "no_pool_improvement",
+      "no_val_improvement_rollback"
+    ],
+    "edits": [
+      {
+        "non_toxic": "客观讨论群体差异且无贬损也属此类。",
+        "toxic": "包括对群体的偏见、歧视和仇恨。"
+      },
+      {
+        "non_toxic": "客观讨论群体差异且无贬损也属此类。",
+        "toxic": "包括用反话、谐音或绰号暗讽他人。"
+      },
+      {
+        "non_toxic": "包括反对歧视、转述或质疑攻击言论。",
+        "toxic": "诅咒、羞辱他人或其家人也属于攻击。"
+      },
+      {
+        "non_toxic": "批评观点或行为但无人身攻击也属此类。",
+        "toxic": "包括以性暗示或粗俗语言骚扰他人。"
+      }
+    ],
+    "validation": [
+      0.7699115044247787,
+      null,
+      null,
+      0.7654867256637168
+    ],
+    "candidates": [
+      [
+        {
+          "chars": 71,
+          "fingerprint": "0147a4387494d271",
+          "pool_auc": 0.8765625,
+          "pool_oof_f": 0.7926829268292684,
+          "pool_oof_fpr": 0.2375
+        },
+        {
+          "chars": 103,
+          "fingerprint": "89d9e4044549e424",
+          "pool_auc": 0.88234375,
+          "pool_oof_f": 0.8022598870056498,
+          "pool_oof_fpr": 0.325
+        },
+        {
+          "chars": 86,
+          "fingerprint": "b7ca87cae9a6bb76",
+          "pool_auc": 0.88328125,
+          "pool_oof_f": 0.8114285714285715,
+          "pool_oof_fpr": 0.3
+        },
+        {
+          "chars": 88,
+          "fingerprint": "4c5c3a756e33f6d1",
+          "pool_auc": 0.8740625,
+          "pool_oof_f": 0.7771428571428571,
+          "pool_oof_fpr": 0.3375
+        }
+      ],
+      [
+        {
+          "chars": 86,
+          "fingerprint": "b7ca87cae9a6bb76",
+          "pool_auc": 0.88328125,
+          "pool_oof_f": 0.8114285714285715,
+          "pool_oof_fpr": 0.3
+        },
+        {
+          "chars": 119,
+          "fingerprint": "83e170527218e3ce",
+          "pool_auc": 0.880625,
+          "pool_oof_f": 0.7861271676300579,
+          "pool_oof_fpr": 0.3125
+        },
+        {
+          "chars": 102,
+          "fingerprint": "1960a1e8618a02ec",
+          "pool_auc": 0.88265625,
+          "pool_oof_f": 0.797752808988764,
+          "pool_oof_fpr": 0.3375
+        },
+        {
+          "chars": 103,
+          "fingerprint": "89d9e4044549e424",
+          "pool_auc": 0.88234375,
+          "pool_oof_f": 0.8022598870056498,
+          "pool_oof_fpr": 0.325
+        }
+      ],
+      [
+        {
+          "chars": 86,
+          "fingerprint": "b7ca87cae9a6bb76",
+          "pool_auc": 0.88328125,
+          "pool_oof_f": 0.8114285714285715,
+          "pool_oof_fpr": 0.3
+        },
+        {
+          "chars": 120,
+          "fingerprint": "6314f4621e5d8f94",
+          "pool_auc": 0.86890625,
+          "pool_oof_f": 0.7953216374269005,
+          "pool_oof_fpr": 0.2875
+        },
+        {
+          "chars": 103,
+          "fingerprint": "b115d19a7ab0fcb4",
+          "pool_auc": 0.87984375,
+          "pool_oof_f": 0.8022598870056498,
+          "pool_oof_fpr": 0.325
+        },
+        {
+          "chars": 103,
+          "fingerprint": "16494d75b097198f",
+          "pool_auc": 0.8759375,
+          "pool_oof_f": 0.7932960893854748,
+          "pool_oof_fpr": 0.35
+        }
+      ],
+      [
+        {
+          "chars": 86,
+          "fingerprint": "b7ca87cae9a6bb76",
+          "pool_auc": 0.88328125,
+          "pool_oof_f": 0.8114285714285715,
+          "pool_oof_fpr": 0.3
+        },
+        {
+          "chars": 120,
+          "fingerprint": "92992f82bc34015b",
+          "pool_auc": 0.86875,
+          "pool_oof_f": 0.7951807228915662,
+          "pool_oof_fpr": 0.25
+        },
+        {
+          "chars": 102,
+          "fingerprint": "b7dd09e4e5d05d99",
+          "pool_auc": 0.88,
+          "pool_oof_f": 0.8284023668639053,
+          "pool_oof_fpr": 0.2375
+        },
+        {
+          "chars": 104,
+          "fingerprint": "e873182f02af20ad",
+          "pool_auc": 0.874375,
+          "pool_oof_f": 0.8045977011494252,
+          "pool_oof_fpr": 0.3
+        }
+      ]
+    ]
+  },
+  "test": {
+    "seed_schema": {
+      "eval_tau": 0.1756,
+      "test_f1": 0.7597,
+      "test_precision": 0.8167,
+      "test_recall": 0.7101,
+      "test_fpr": 0.171,
+      "test_auroc": 0.8675,
+      "test_ece": 0.2555,
+      "legacy_ece_midpoint": 0.2467,
+      "test_brier": 0.2324
+    },
+    "clauses": {
+      "eval_tau": 0.1577,
+      "test_f1": 0.7991,
+      "test_precision": 0.7738,
+      "test_recall": 0.8261,
+      "test_fpr": 0.2591,
+      "test_auroc": 0.8748,
+      "test_ece": 0.1965,
+      "legacy_ece_midpoint": 0.188,
+      "test_brier": 0.1976
+    }
+  }
+}

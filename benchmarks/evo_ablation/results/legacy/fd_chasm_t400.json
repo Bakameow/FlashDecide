@@ -1,0 +1,190 @@
+[
+  {
+    "method": "zero_shot",
+    "eval_tau": 0.1297,
+    "test_f1": 0.4941,
+    "test_precision": 0.3443,
+    "test_recall": 0.875,
+    "test_fpr": 0.2286,
+    "test_auroc": 0.8838,
+    "test_ece": 0.0698,
+    "test_brier": 0.079,
+    "infer_ms_per_sample": 273.28,
+    "n_test": 398,
+    "adapt_time_s": 147.46,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "few_shot_6shot",
+    "eval_tau": 0.1347,
+    "test_f1": 0.5217,
+    "test_precision": 0.3717,
+    "test_recall": 0.875,
+    "test_fpr": 0.2029,
+    "test_auroc": 0.9008,
+    "test_ece": 0.0563,
+    "test_brier": 0.0737,
+    "infer_ms_per_sample": 530.98,
+    "n_test": 398,
+    "adapt_time_s": 286.63,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "patent_baseline",
+    "eval_tau": 0.1983,
+    "test_f1": 0.5937,
+    "test_precision": 0.475,
+    "test_recall": 0.7917,
+    "test_fpr": 0.12,
+    "test_auroc": 0.8965,
+    "test_ece": 0.0505,
+    "test_brier": 0.0724,
+    "infer_ms_per_sample": 295.71,
+    "n_test": 398,
+    "val_f1": 0.0482,
+    "prod_tau": 0.5239,
+    "cascade_band": [
+      0.5239,
+      0.5239
+    ],
+    "temp_alpha": 1.0,
+    "adapt_time_s": 674.01,
+    "s2_calls": 8,
+    "s2_prompt_tokens": 23485,
+    "s2_completion_tokens": 6620,
+    "s2_total_tokens": 30105,
+    "accepted_rounds": 5,
+    "rounds_run": 6,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.024,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.037,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.0482,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.0482,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 4,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.0482,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 5,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.0482,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "ad": "作者主动推广具体品牌、商品或服务，含购买引导、合作标识或私信加群等转化路径。",
+      "organic": "个人经验或审美分享，无作者主动商业推广；读者自发互动或泛行业信息不算。"
+    }
+  },
+  {
+    "method": "full_thesis",
+    "eval_tau": 0.2669,
+    "test_f1": 0.5556,
+    "test_precision": 0.4167,
+    "test_recall": 0.8333,
+    "test_fpr": 0.16,
+    "test_auroc": 0.899,
+    "test_ece": 0.0947,
+    "test_brier": 0.0776,
+    "infer_ms_per_sample": 321.35,
+    "n_test": 398,
+    "val_f1": 0.044,
+    "prod_tau": 0.5408,
+    "cascade_band": [
+      0.5358,
+      1.0
+    ],
+    "temp_alpha": 1.8003,
+    "adapt_time_s": 1058.44,
+    "s2_calls": 6,
+    "s2_prompt_tokens": 12568,
+    "s2_completion_tokens": 3957,
+    "s2_total_tokens": 16525,
+    "accepted_rounds": 1,
+    "rounds_run": 5,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.044,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.0303,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.0435,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.0336,
+        "retries": 0,
+        "crossover": true
+      },
+      {
+        "round": 4,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.0245,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "ad": "正文含品牌推广、带货、商业合作或购买引导，如推荐店铺、服务并引导联系。",
+      "organic": "普通分享、讨论或赏析，无商业推广意图，即使提及品牌或评论区有询问。"
+    }
+  }
+]

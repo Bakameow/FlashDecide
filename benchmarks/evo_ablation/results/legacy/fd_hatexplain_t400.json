@@ -1,0 +1,184 @@
+[
+  {
+    "method": "zero_shot",
+    "eval_tau": 0.8504,
+    "test_f1": 0.7898,
+    "test_precision": 0.7403,
+    "test_recall": 0.8465,
+    "test_fpr": 0.303,
+    "test_auroc": 0.8648,
+    "test_ece": 0.2767,
+    "test_brier": 0.2606,
+    "infer_ms_per_sample": 54.57,
+    "n_test": 400,
+    "adapt_time_s": 31.38,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "few_shot_6shot",
+    "eval_tau": 0.8439,
+    "test_f1": 0.7824,
+    "test_precision": 0.7348,
+    "test_recall": 0.8366,
+    "test_fpr": 0.3081,
+    "test_auroc": 0.8599,
+    "test_ece": 0.2777,
+    "test_brier": 0.2589,
+    "infer_ms_per_sample": 111.02,
+    "n_test": 400,
+    "adapt_time_s": 61.69,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "patent_baseline",
+    "eval_tau": 0.8504,
+    "test_f1": 0.7898,
+    "test_precision": 0.7403,
+    "test_recall": 0.8465,
+    "test_fpr": 0.303,
+    "test_auroc": 0.8648,
+    "test_ece": 0.2767,
+    "test_brier": 0.2606,
+    "infer_ms_per_sample": 0.0,
+    "n_test": 400,
+    "val_f1": 0.7672,
+    "prod_tau": 0.9827,
+    "cascade_band": [
+      0.9827,
+      0.9827
+    ],
+    "temp_alpha": 1.0,
+    "adapt_time_s": 122.99,
+    "s2_calls": 6,
+    "s2_prompt_tokens": 6722,
+    "s2_completion_tokens": 5966,
+    "s2_total_tokens": 12688,
+    "accepted_rounds": 0,
+    "rounds_run": 4,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7576,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7523,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": false,
+        "reason": "constraint_rejection_rollback",
+        "val_f1": 0.0,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": false,
+        "reason": "constraint_rejection_rollback",
+        "val_f1": 0.0,
+        "retries": 1,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "hatespeech": "Hateful or discriminatory speech targeting protected groups.",
+      "offensive": "Rude, insulting, or abusive language without group-targeted hatred.",
+      "normal": "Neither hateful nor offensive."
+    }
+  },
+  {
+    "method": "full_thesis",
+    "eval_tau": 0.7736,
+    "test_f1": 0.7913,
+    "test_precision": 0.7762,
+    "test_recall": 0.8069,
+    "test_fpr": 0.2374,
+    "test_auroc": 0.861,
+    "test_ece": 0.244,
+    "test_brier": 0.2398,
+    "infer_ms_per_sample": 59.58,
+    "n_test": 400,
+    "val_f1": 0.7643,
+    "prod_tau": 0.8999,
+    "cascade_band": [
+      0.8999,
+      0.9299
+    ],
+    "temp_alpha": 2.0,
+    "adapt_time_s": 140.31,
+    "s2_calls": 10,
+    "s2_prompt_tokens": 10015,
+    "s2_completion_tokens": 8105,
+    "s2_total_tokens": 18120,
+    "accepted_rounds": 2,
+    "rounds_run": 6,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7625,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7703,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": false,
+        "reason": "constraint_rejection_rollback",
+        "val_f1": 0.0,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7703,
+        "retries": 0,
+        "crossover": true
+      },
+      {
+        "round": 4,
+        "accepted": false,
+        "reason": "constraint_rejection_rollback",
+        "val_f1": 0.0,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 5,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7625,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "hatespeech": "Hateful or discriminatory speech targeting protected groups, including slurs, dehumanization, or violence.",
+      "offensive": "Rude, insulting, or abusive language not targeting a protected group.",
+      "normal": "Neither hateful nor offensive."
+    }
+  }
+]

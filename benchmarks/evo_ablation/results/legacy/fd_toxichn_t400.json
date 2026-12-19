@@ -1,0 +1,198 @@
+[
+  {
+    "method": "zero_shot",
+    "eval_tau": 0.1756,
+    "test_f1": 0.7597,
+    "test_precision": 0.8167,
+    "test_recall": 0.7101,
+    "test_fpr": 0.171,
+    "test_auroc": 0.8675,
+    "test_ece": 0.2467,
+    "test_brier": 0.2324,
+    "infer_ms_per_sample": 56.74,
+    "n_test": 400,
+    "adapt_time_s": 33.51,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "few_shot_6shot",
+    "eval_tau": 0.1916,
+    "test_f1": 0.7666,
+    "test_precision": 0.78,
+    "test_recall": 0.7536,
+    "test_fpr": 0.228,
+    "test_auroc": 0.8651,
+    "test_ece": 0.2107,
+    "test_brier": 0.2093,
+    "infer_ms_per_sample": 97.26,
+    "n_test": 400,
+    "adapt_time_s": 54.76,
+    "s2_calls": 0,
+    "s2_total_tokens": 0,
+    "accepted_rounds": 0
+  },
+  {
+    "method": "patent_baseline",
+    "eval_tau": 0.0508,
+    "test_f1": 0.7939,
+    "test_precision": 0.7205,
+    "test_recall": 0.8841,
+    "test_fpr": 0.3679,
+    "test_auroc": 0.8587,
+    "test_ece": 0.3113,
+    "test_brier": 0.2881,
+    "infer_ms_per_sample": 68.31,
+    "n_test": 400,
+    "val_f1": 0.7741,
+    "prod_tau": 0.3246,
+    "cascade_band": [
+      0.3246,
+      0.3246
+    ],
+    "temp_alpha": 1.0,
+    "adapt_time_s": 294.04,
+    "s2_calls": 7,
+    "s2_prompt_tokens": 7181,
+    "s2_completion_tokens": 6168,
+    "s2_total_tokens": 13349,
+    "accepted_rounds": 3,
+    "rounds_run": 6,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7168,
+        "retries": 1,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7241,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7373,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7705,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 4,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.6997,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 5,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7741,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "toxic": "对明确对象含侮辱、威胁、贬损性称呼或恶意攻击意图。",
+      "non_toxic": "反问、调侃、泛化评论、观点或负面情绪，无明确攻击对象。"
+    }
+  },
+  {
+    "method": "full_thesis",
+    "eval_tau": 0.2635,
+    "test_f1": 0.7733,
+    "test_precision": 0.7642,
+    "test_recall": 0.7826,
+    "test_fpr": 0.2591,
+    "test_auroc": 0.8547,
+    "test_ece": 0.209,
+    "test_brier": 0.2131,
+    "infer_ms_per_sample": 67.36,
+    "n_test": 400,
+    "val_f1": 0.7435,
+    "prod_tau": 0.5808,
+    "cascade_band": [
+      0.5808,
+      1.0
+    ],
+    "temp_alpha": 2.0,
+    "adapt_time_s": 313.24,
+    "s2_calls": 7,
+    "s2_prompt_tokens": 5978,
+    "s2_completion_tokens": 5195,
+    "s2_total_tokens": 11173,
+    "accepted_rounds": 2,
+    "rounds_run": 6,
+    "round_trace": [
+      {
+        "round": 0,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7453,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 1,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7442,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 2,
+        "accepted": true,
+        "reason": "monotonic_improvement",
+        "val_f1": 0.7646,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 3,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.75,
+        "retries": 0,
+        "crossover": true
+      },
+      {
+        "round": 4,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.7324,
+        "retries": 0,
+        "crossover": false
+      },
+      {
+        "round": 5,
+        "accepted": false,
+        "reason": "no_val_improvement_rollback",
+        "val_f1": 0.75,
+        "retries": 0,
+        "crossover": false
+      }
+    ],
+    "evolved_descriptions": {
+      "toxic": "含明确对象的侮辱、威胁或恶意贬损表达。",
+      "non_toxic": "中性陈述、讨论、澄清、质疑或辩论，无攻击意图。"
+    }
+  }
+]

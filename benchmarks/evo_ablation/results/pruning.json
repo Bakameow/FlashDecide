@@ -1,0 +1,20 @@
+{
+  "device": "cuda",
+  "dtype": "torch.bfloat16",
+  "hidden": 2560,
+  "seqs": 8,
+  "seq_len": 2048,
+  "full_ms": 154.218701171875,
+  "pruned_ms": 15.946957397460938,
+  "speedup": 9.670728862449309,
+  "attn_flops_full": 274877906944,
+  "attn_flops_pruned": 134217728,
+  "readout_max_err": 0.0234375,
+  "zone1_tokens": 16376.0,
+  "zone2_tokens": 8.0,
+  "zone3_tokens": 0.0,
+  "full_relative_flops": 16384.0,
+  "pruned_relative_flops": 3283.2,
+  "estimated_speedup": 4.990253411306043,
+  "hidden_size": 2560.0
+}

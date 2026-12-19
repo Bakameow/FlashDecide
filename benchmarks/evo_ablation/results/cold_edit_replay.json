@@ -1,0 +1,143 @@
+{
+  "seed": 42,
+  "pack": "offensive_language_cn_v1",
+  "split_sha256": "ffeb533cee054d591afec51c86f3d203957f4eeef09e138b98eef945a03fa66b",
+  "proposal_file": "offensive_language_cn.json",
+  "checkpoint": "bd0090dd758d32ba59ef5c749910a8e87fc4391f",
+  "whole": {
+    "selection_val_f1": 0.8235294117647058,
+    "accepted_rounds": [],
+    "descriptions": {
+      "offensive": "包含辱骂、侮辱、人身攻击，或针对群体的攻击性言论。",
+      "safe": "常规表达，不含攻击性内容。"
+    },
+    "rounds": [
+      "no_val_improvement_rollback",
+      "no_val_improvement_rollback"
+    ],
+    "candidates": [
+      [],
+      []
+    ]
+  },
+  "search": {
+    "selection_val_f1": 0.8235294117647058,
+    "accepted_rounds": [],
+    "descriptions": {
+      "offensive": "包含辱骂、侮辱、人身攻击，或针对群体的攻击性言论。",
+      "safe": "常规表达，不含攻击性内容。"
+    },
+    "rounds": [
+      "no_val_improvement_rollback",
+      "no_val_improvement_rollback"
+    ],
+    "candidates": [
+      [
+        {
+          "chars": 85,
+          "fingerprint": "7d50328961d4f883",
+          "pool_auc": 0.918125,
+          "pool_oof_f": 0.8148148148148149,
+          "pool_oof_fpr": 0.2
+        },
+        {
+          "chars": 108,
+          "fingerprint": "1aa6905960e6d21e",
+          "pool_auc": 0.8978125,
+          "pool_oof_f": 0.787878787878788,
+          "pool_oof_fpr": 0.25
+        },
+        {
+          "chars": 92,
+          "fingerprint": "7775adbc4389a921",
+          "pool_auc": 0.90875,
+          "pool_oof_f": 0.7928994082840237,
+          "pool_oof_fpr": 0.275
+        },
+        {
+          "chars": 101,
+          "fingerprint": "c6ead03f09bb425c",
+          "pool_auc": 0.91453125,
+          "pool_oof_f": 0.8375,
+          "pool_oof_fpr": 0.1625
+        }
+      ],
+      [
+        {
+          "chars": 85,
+          "fingerprint": "7d50328961d4f883",
+          "pool_auc": 0.918125,
+          "pool_oof_f": 0.8148148148148149,
+          "pool_oof_fpr": 0.2
+        },
+        {
+          "chars": 103,
+          "fingerprint": "2af221260262047d",
+          "pool_auc": 0.91125,
+          "pool_oof_f": 0.8271604938271605,
+          "pool_oof_fpr": 0.1875
+        },
+        {
+          "chars": 88,
+          "fingerprint": "e83b27edbb04275f",
+          "pool_auc": 0.91953125,
+          "pool_oof_f": 0.8198757763975155,
+          "pool_oof_fpr": 0.1875
+        },
+        {
+          "chars": 100,
+          "fingerprint": "08173888eb3be61e",
+          "pool_auc": 0.90953125,
+          "pool_oof_f": 0.8220858895705521,
+          "pool_oof_fpr": 0.2
+        }
+      ]
+    ]
+  },
+  "test": {
+    "seed_schema": {
+      "eval_tau": 0.1854,
+      "test_f1": 0.7794,
+      "test_precision": 0.7395,
+      "test_recall": 0.8238,
+      "test_fpr": 0.2705,
+      "test_auroc": 0.8616,
+      "test_ece": 0.1738,
+      "legacy_ece_midpoint": 0.1665,
+      "test_brier": 0.1939
+    },
+    "whole": {
+      "eval_tau": 0.1854,
+      "test_f1": 0.7794,
+      "test_precision": 0.7395,
+      "test_recall": 0.8238,
+      "test_fpr": 0.2705,
+      "test_auroc": 0.8616,
+      "test_ece": 0.1738,
+      "legacy_ece_midpoint": 0.1665,
+      "test_brier": 0.1939
+    },
+    "search": {
+      "eval_tau": 0.1854,
+      "test_f1": 0.7794,
+      "test_precision": 0.7395,
+      "test_recall": 0.8238,
+      "test_fpr": 0.2705,
+      "test_auroc": 0.8616,
+      "test_ece": 0.1738,
+      "legacy_ece_midpoint": 0.1665,
+      "test_brier": 0.1939
+    }
+  },
+  "timing": {
+    "n": 160,
+    "batch": 8,
+    "original_s": 9.402049771975726,
+    "bucket_s": 8.564453333849087,
+    "max_bucket_error": 0.010464620996589069,
+    "bucket_changed_at_seed_tau": 1,
+    "retemperature_cached_s": 0.0005072080530226231,
+    "retemperature_fresh_s": 8.558485578978434,
+    "max_temperature_error": 0.0
+  }
+}

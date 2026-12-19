@@ -59,6 +59,8 @@ from ..reflection.constraints import (
 from ..reflection.engine import DiagnoseThenReviseCoordinator
 from ..signals.stubbornness import StubbornnessTracker
 from ..signals.violation_pairs import ViolationPairExtractor
+from .clauses import ClauseReflection
+from .search import GuidedReflection, SearchConfig, choose_revision
 from .wal import JsonlWalStore, RoundRecord
 
 __all__ = ["EvolutionRunner", "DeploymentArtifact", "RoundReport"]
@@ -193,7 +195,8 @@ class EvolutionRunner:
             ]
         )
         self.coordinator = DiagnoseThenReviseCoordinator(
-            reflection_backend, self.chain, max_constraint_retries=config.max_constraint_retries
+            GuidedReflection(reflection_backend) if isinstance(config, SearchConfig) else reflection_backend,
+            self.chain, max_constraint_retries=config.max_constraint_retries
         )
         self.archive = (
             ParetoArchiveManager(max_size=config.pareto_max_size, seed=config.seed)
@@ -235,6 +238,8 @@ class EvolutionRunner:
         self._last_active_pairs: List[Tuple[str, str, float]] = []
         self._last_n_pairs: int = 0
         self._best_val_f1 = -1.0
+        self._best_schema = initial_schema
+        self._previous_search = {}
 
     # ------------------------------------------------------------------ #
     def _ensure_baseline_initialized(self) -> None:
@@ -305,6 +310,11 @@ class EvolutionRunner:
                 val_score = float(record.payload.get("val_f1") or 0.0)
                 if val_score > self._best_val_f1:
                     self._best_val_f1 = val_score
+                    self._best_schema = self.schema
+            self._previous_search = {
+                "previous_accepted": int(bool(record.payload.get("accepted"))),
+                "previous_failed_pool_screen": int(record.payload.get("reason") == "no_pool_improvement"),
+            }
             if record.payload.get("significant_gain", bool(record.payload.get("accepted"))):
                 no_improvement = 0
             else:
@@ -319,6 +329,10 @@ class EvolutionRunner:
             else:
                 report = self._run_round(round_idx)
             self.rounds.append(report)
+            self._previous_search = {
+                "previous_accepted": int(report.accepted),
+                "previous_failed_pool_screen": int(report.reason == "no_pool_improvement"),
+            }
             if report.significant_gain:
                 no_improvement = 0
             else:
@@ -346,8 +360,22 @@ class EvolutionRunner:
         else:
             base_schema = self.schema
 
+        stats = {"round": round_idx}
+        if isinstance(self.config, SearchConfig):
+            # Mine pairs across the pool, not just a small batch. The extractor
+            # bounds the prompt by top_k_pairs and limits repeated noisy cases.
+            batch = self.splits.pool
         evaluation = self.backend.evaluate_schema(base_schema, batch)
+        if isinstance(self.config, SearchConfig):
+            tau = self.eval_calibrator.select_threshold(batch, evaluation)
+            y = [s.is_positive for s in batch]
+            pred = [evaluation.per_sample[s.sample_id].target_prob > tau for s in batch]
+            stats.update(self._previous_search)
+            stats.update(pool_fp=sum(p and not t for p, t in zip(pred, y)),
+                         pool_fn=sum(t and not p for p, t in zip(pred, y)),
+                         pool_positive=sum(y), pool_total=len(y), max_pool_fpr=self.config.max_pool_fpr)
         pairs = self.extractor.extract(base_schema, batch, evaluation)
+        stats["n_pairs"] = len(pairs)
         active_pairs = [
             (p.neg_sample.sample_id, p.pos_sample.sample_id, float(p.raw_margin))
             for p in pairs
@@ -370,10 +398,21 @@ class EvolutionRunner:
             outcome = self.coordinator.revise(
                 base_schema,
                 pairs,
-                {"n_pairs": len(pairs), "round": round_idx},
+                stats,
                 anchor_old_probs=anchor_old,
                 evaluate_anchor=self._anchor_probs,
             )
+
+        search_trace = []
+        rejection = "constraint_rejection_rollback"
+        if isinstance(self.config, SearchConfig) and outcome.proposal is not None:
+            selected, search_trace = choose_revision(
+                self, base_schema, outcome.proposal.revised_schema, anchor_old
+            )
+            outcome.accepted = selected is not None
+            outcome.schema = selected if selected is not None else base_schema
+            if len(search_trace) > 1:
+                rejection = "no_pool_improvement"
 
         self.wal.append(
             RoundRecord(
@@ -381,6 +420,11 @@ class EvolutionRunner:
                 stage="step4_revision",
                 payload={
                     "base_schema": base_schema.to_dict(),
+                    "search_trace": search_trace,
+                    **({"clause_parent": base_schema.content_fingerprint(),
+                        "clause_edits": self.reflection.last_edits}
+                       if isinstance(self.reflection, ClauseReflection) else {}),
+                    "rejection": None if outcome.accepted else rejection,
                     "candidate_schema": outcome.schema.to_dict(),
                     "batch_ids": [s.sample_id for s in batch],
                     "pair_ids": [[p.neg_sample.sample_id, p.pos_sample.sample_id] for p in pairs],
@@ -391,39 +435,22 @@ class EvolutionRunner:
             )
         )
         if not outcome.accepted:
-            self.wal.append(
-                RoundRecord(
-                    round_idx=round_idx,
-                    stage="outcome",
-                    payload={
-                        "accepted": False,
-                        "significant_gain": False,
-                        "reason": "constraint_rejection_rollback",
-                        "n_pairs": len(pairs),
-                        "chosen_threshold": None,
-                        "val_f1": None,
-                        "fold_aurocs": [],
-                        "crossover": use_crossover,
-                        "retries_used": outcome.retries_used,
-                        "stubbornness": self.stubbornness.snapshot(),
-                        "resumed": False,
-                    },
-                )
-            )
-            return RoundReport(
-                round_idx=round_idx,
-                accepted=False,
-                reason="constraint_rejection_rollback",
-                n_pairs=len(pairs),
-                retries_used=outcome.retries_used,
-                crossover=use_crossover,
-                significant_gain=False,
-            )
+            return self._reject(round_idx, rejection, outcome.retries_used, use_crossover)
         return self._step5(
             round_idx, base_schema, outcome.schema, outcome.retries_used, use_crossover
         )
 
-    # ------------------------------------------------------------------ #
+    def _reject(self, round_idx, reason, retries, crossover, resumed=False):
+        self.wal.append(RoundRecord(round_idx=round_idx, stage="outcome", payload={
+            "accepted": False, "significant_gain": False, "reason": reason,
+            "n_pairs": self._last_n_pairs, "chosen_threshold": None,
+            "val_f1": None, "fold_aurocs": [], "crossover": crossover,
+            "retries_used": retries, "stubbornness": self.stubbornness.snapshot(),
+            "resumed": resumed,
+        }))
+        return RoundReport(round_idx=round_idx, accepted=False, reason=reason,
+                           n_pairs=self._last_n_pairs, retries_used=retries, crossover=crossover)
+
     def _resume_step5(self, record: RoundRecord) -> RoundReport:
         """Crash recovery: jump to Step 5 with the persisted candidate."""
         base = TypedOptionSchema.from_dict(record.payload["base_schema"])
@@ -437,6 +464,8 @@ class EvolutionRunner:
             (str(item[0]), str(item[1]), float(item[2])) for item in raw_active
         ]
         self._last_n_pairs = len(record.payload.get("pair_ids") or self._last_active_pairs)
+        if record.payload.get("rejection"):
+            return self._reject(record.round_idx, record.payload["rejection"], retries, crossover, True)
         return self._step5(record.round_idx, base, candidate, retries, crossover, resumed=True)
 
     def _step5(
@@ -499,6 +528,7 @@ class EvolutionRunner:
                 self.schema = candidate
                 if val_f1 > self._best_val_f1:
                     self._best_val_f1 = val_f1
+                    self._best_schema = candidate
             else:
                 reason = "no_val_improvement_rollback"
 
@@ -535,7 +565,7 @@ class EvolutionRunner:
 
     # ------------------------------------------------------------------ #
     def _export_artifact(self, *, rounds_executed: int) -> DeploymentArtifact:
-        schema = self.schema
+        schema = self._best_schema if isinstance(self.config, SearchConfig) else self.schema
         pool_eval = self.backend.evaluate_schema(schema, self.splits.pool)
 
         temperature_alpha = 1.0
@@ -575,7 +605,10 @@ class EvolutionRunner:
             accepted_rounds=tuple(accepted_rounds),
             config_snapshot={
                 "seed": self.config.seed,
-                "mode": "full_thesis" if self.config.enable_pareto_archive else "patent_baseline",
+                "mode": ("search_thesis" if isinstance(self.config, SearchConfig)
+                         else "full_thesis" if self.config.enable_pareto_archive else "patent_baseline"),
+                **({"search_width": self.config.search_width, "max_pool_fpr": self.config.max_pool_fpr}
+                   if isinstance(self.config, SearchConfig) else {}),
                 "threshold_strategy": self.config.threshold_strategy.value,
                 "eval_prior": self.config.eval_prior,
                 "prod_prior": self.config.prod_prior,
