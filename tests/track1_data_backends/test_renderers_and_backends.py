@@ -261,6 +261,12 @@ class TestHttpBackend(unittest.TestCase):
         samples = [LabeledSample("s1", "text one", "k_a", True)] * 3
         _FakeServer.calls.clear()
         result = backend.evaluate_schema(schema, samples)
+        # Verify the rendered trunk (including State & Question/Task instruction) was sent.
+        posted = [payload for path, payload in _FakeServer.calls if path == "/v1/decisions"]
+        self.assertEqual(len(posted), 1)
+        assembled = posted[0]["shared_state"]["content"] + (posted[0]["branches"][0]["rendered_suffix"] or "")
+        self.assertIn("Question:\nGrade the input.", assembled)
+        self.assertIn("State:\ntext one", assembled)
         _FakeServer.calls.clear()
         again = backend.evaluate_schema(schema, samples)
         self.assertEqual(
@@ -336,6 +342,79 @@ class TestReflectionBackends(unittest.TestCase):
         )
         cross = mock.crossover(schema, schema.with_revision(option_descriptions={"k_a": "Alt.", "k_b": "Desc k_b"}), [0.4], [0.5])
         self.assertEqual(tuple(cross.revised_schema.option_keys), tuple(schema.option_keys))
+
+
+class TestLocalD3BackendContract(unittest.TestCase):
+    def test_prompt_encoding_no_duplicate_system_and_cache(self) -> None:
+        from flashdecide_evo.backends.local_d3_backend import LocalD3TransformersBackend
+
+        backend = object.__new__(LocalD3TransformersBackend)
+        backend._torch = None
+        backend.device = "cpu"
+        backend.batch_size = 2
+        backend.template_id = "d3-code-readout-v1"
+        backend.renderer = AnswerCodePromptRenderer()
+        backend._cache = {}
+        backend._uses_dedicated_readout = True
+        backend._checkpoint_temperature = 1.0
+
+        seen_messages = []
+        runtime_calls = []
+
+        class _FakeTok:
+            chat_template = "fake"
+
+            def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True, enable_thinking=False):
+                seen_messages.append(messages)
+                return "\n---\n".join(f"{m['role']}:{m['content']}" for m in messages)
+
+            def encode(self, text, add_special_tokens=False):
+                return [ord(ch) % 97 for ch in text[:32]]
+
+        class _FakeTensor:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def detach(self):
+                return self
+
+            def float(self):
+                return self
+
+            def cpu(self):
+                return self
+
+            def tolist(self):
+                return self._rows
+
+        class _FakeD3Runtime:
+            def logits(self, sequences, counts):
+                runtime_calls.append((len(sequences), list(counts)))
+                return _FakeTensor([[1.5, 0.5] + [-1e9] * 253 for _ in sequences])
+
+        backend.tokenizer = _FakeTok()
+        backend._d3_runtime = _FakeD3Runtime()
+
+        # Model-agnostic pack schema ("chatml_decision_v1") must auto-bind to d3-code-readout-v1
+        schema = _schema(template="chatml_decision_v1", n=2)
+        samples = [
+            LabeledSample("s1", "hello state 1", "k_a", True),
+            LabeledSample("s2", "hello state 2", "k_b", False),
+            LabeledSample("s3", "hello state 3", "k_a", True),
+        ]
+        res1 = backend.evaluate_schema(schema, samples)
+        self.assertEqual(len(seen_messages), 3)
+        # System message appears exactly once in role=system, NOT duplicated inside role=user!
+        self.assertEqual(seen_messages[0][0], {"role": "system", "content": D3_SYSTEM_MESSAGE})
+        self.assertFalse(seen_messages[0][1]["content"].startswith(D3_SYSTEM_MESSAGE))
+        self.assertIn("State:\nhello state 1", seen_messages[0][1]["content"])
+        self.assertIn("Question:\nGrade the input.", seen_messages[0][1]["content"])
+        # 3 samples with batch_size=2 -> 2 batched runtime calls (2, 1)
+        self.assertEqual(runtime_calls, [(2, [2, 2]), (1, [2])])
+        # Second call hits cache -> zero extra runtime calls
+        res2 = backend.evaluate_schema(schema, samples)
+        self.assertEqual(len(runtime_calls), 2)
+        self.assertAlmostEqual(res1.per_sample["s1"].target_prob, res2.per_sample["s1"].target_prob, places=9)
 
 
 if __name__ == "__main__":

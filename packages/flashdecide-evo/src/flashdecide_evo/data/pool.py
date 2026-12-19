@@ -77,8 +77,8 @@ class StratifiedPoolManager:
         self,
         samples: Sequence[LabeledSample],
         *,
-        round_idx: int,
-        pool_size: int,
+        round_idx: int = 0,
+        pool_size: int = 200,
         balance_tolerance: float = 0.0,
     ) -> Tuple[LabeledSample, ...]:
         """Round-keyed balanced pool: positives and negatives interleaved.
@@ -157,7 +157,7 @@ class StratifiedPoolManager:
 
     # ------------------------------------------------------------------ #
     def pool_batches(
-        self, pool: Sequence[LabeledSample], *, batch_size: int, round_idx: int
+        self, pool: Sequence[LabeledSample], *, batch_size: int, round_idx: int = 0
     ) -> Tuple[Tuple[LabeledSample, ...], ...]:
         """Round-keyed deterministic batch order (identical across runs)."""
         if batch_size < 1:

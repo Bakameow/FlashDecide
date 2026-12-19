@@ -189,7 +189,7 @@ class HttpDecisionBackend(DecisionBackend):
                     rendered_suffix=rendered.branch_suffix_text,
                 )
                 request = DecisionTreeRequest(
-                    shared_state=SharedState(content=sample.text),
+                    shared_state=SharedState(content=rendered.trunk_text),
                     branches=(branch,),
                     return_raw_logits=return_raw_logits,
                     determinism_mode=DeterminismMode.READOUT,
