@@ -5,6 +5,7 @@ from .pool import StratifiedPoolManager
 from .splits import (
     DatasetSplits,
     assert_zero_leakage,
+    deduplicate_by_normalized_text,
     deterministic_order,
     normalized_text_hash,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "JevBenchTaskSpec",
     "StratifiedPoolManager",
     "assert_zero_leakage",
+    "deduplicate_by_normalized_text",
     "deterministic_order",
     "normalized_text_hash",
 ]

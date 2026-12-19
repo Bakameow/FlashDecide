@@ -73,6 +73,15 @@ class TestSplits(unittest.TestCase):
         # Same text inside one split also trips the detector.
         with self.assertRaises(ValueError):
             assert_zero_leakage([_mk(4, True, "dup"), _mk(5, False, "dup")], [], [])
+        # split_dataset deduplicates normalized text automatically before carving splits.
+        with_dups = _dataset(n=40, seed=2) + [_mk(999, True, _dataset(n=40, seed=2)[0].text)]
+        dedup_splits = StratifiedPoolManager(seed=7).split_dataset(
+            with_dups, round_idx=0, pool_size=12, anchor_size=4, num_val_folds=2, test_fraction=0.2
+        )
+        dedup_splits.assert_hygiene()
+        self.assertEqual(
+            len(dedup_splits.pool) + len(dedup_splits.val) + len(dedup_splits.test), 40
+        )
 
     def test_normalized_hash_stability(self) -> None:
         self.assertEqual(

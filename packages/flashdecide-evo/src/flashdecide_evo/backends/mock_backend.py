@@ -85,12 +85,22 @@ class DeterministicMockDecisionBackend(DecisionBackend):
 
     # ------------------------------------------------------------------ #
     def score_text(self, text: str, schema: TypedOptionSchema) -> Dict[str, float]:
-        """Raw (pre-temperature) option logits for one text under ``schema``."""
+        """Raw (pre-temperature) option logits for one text under ``schema``.
+
+        Two deterministic channels: (a) hashed n-gram embedding dot, and
+        (b) a token-overlap term — description tokens literally present in
+        the state raise that option's logit, so revising descriptions with
+        discriminative vocabulary moves probabilities in a controllable,
+        semantically meaningful direction.
+        """
         state_emb = _embed(text, "state")
+        state_tokens = set((text or "").lower().split())
         logits: Dict[str, float] = {}
         for key in schema.option_keys:
-            option_emb = _embed(f"{key}: {schema.option_descriptions[key]}", f"option:{key}")
-            logits[key] = _dot(state_emb, option_emb) * 3.0 + _bias(key)
+            description = schema.option_descriptions[key]
+            option_emb = _embed(f"{key}: {description}", f"option:{key}")
+            overlap = len(state_tokens & set(description.lower().split()))
+            logits[key] = _dot(state_emb, option_emb) * 0.5 + _bias(key) + 1.0 * overlap
         return logits
 
     def decide_branch(
@@ -118,7 +128,11 @@ class DeterministicMockDecisionBackend(DecisionBackend):
                 raise ValueError(
                     f"Branch {branch.branch_id!r} needs rendered_suffix; use a PromptRenderer first."
                 )
-            text = request.shared_state.content + branch.rendered_suffix
+            # The mock consumes the schema object directly and scores the
+            # STATE text only (a real backend needs the full rendered prompt;
+            # embedding both option descriptions here would drown the
+            # overlap signal the evolution loop relies on).
+            text = request.shared_state.content
             res = self.decide_branch(text, branch.schema)
             results.append(
                 BranchDecisionResult(

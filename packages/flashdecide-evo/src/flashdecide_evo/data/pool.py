@@ -11,7 +11,12 @@ from typing import Sequence, Tuple
 
 from flashdecide_protocol import LabeledSample
 
-from .splits import DatasetSplits, assert_zero_leakage, deterministic_order
+from .splits import (
+    DatasetSplits,
+    assert_zero_leakage,
+    deduplicate_by_normalized_text,
+    deterministic_order,
+)
 
 __all__ = ["StratifiedPoolManager"]
 
@@ -33,6 +38,7 @@ class StratifiedPoolManager:
         num_val_folds: int = 3,
         test_fraction: float = 0.2,
         balance_tolerance: float = 0.0,
+        deduplicate_texts: bool = True,
     ) -> DatasetSplits:
         """Partition ``samples`` into test / pool / stratified val folds.
 
@@ -50,6 +56,8 @@ class StratifiedPoolManager:
             raise ValueError("num_val_folds must be >= 1.")
 
         stable = deterministic_order(samples, self.seed, "split")
+        if deduplicate_texts:
+            stable = list(deduplicate_by_normalized_text(stable))
         n_test = max(1, int(len(stable) * test_fraction))
         test = tuple(stable[:n_test])
         remainder = stable[n_test:]
@@ -77,8 +85,8 @@ class StratifiedPoolManager:
         self,
         samples: Sequence[LabeledSample],
         *,
-        round_idx: int,
-        pool_size: int,
+        round_idx: int = 0,
+        pool_size: int = 200,
         balance_tolerance: float = 0.0,
     ) -> Tuple[LabeledSample, ...]:
         """Round-keyed balanced pool: positives and negatives interleaved.
@@ -157,7 +165,7 @@ class StratifiedPoolManager:
 
     # ------------------------------------------------------------------ #
     def pool_batches(
-        self, pool: Sequence[LabeledSample], *, batch_size: int, round_idx: int
+        self, pool: Sequence[LabeledSample], *, batch_size: int, round_idx: int = 0
     ) -> Tuple[Tuple[LabeledSample, ...], ...]:
         """Round-keyed deterministic batch order (identical across runs)."""
         if batch_size < 1:

@@ -21,6 +21,7 @@ from flashdecide_protocol import LabeledSample
 __all__ = [
     "DatasetSplits",
     "normalized_text_hash",
+    "deduplicate_by_normalized_text",
     "assert_zero_leakage",
     "deterministic_order",
 ]
@@ -34,6 +35,25 @@ def normalized_text_hash(text: str) -> str:
     """Order- and whitespace-insensitive text fingerprint."""
     collapsed = re.sub(r"\s+", " ", text or "").strip().lower()
     return _sha256(collapsed)
+
+
+def deduplicate_by_normalized_text(
+    samples: Iterable[LabeledSample],
+) -> Tuple[LabeledSample, ...]:
+    """Keep the first occurrence of each ``sample_id`` and ``normalized_text_hash``."""
+    seen_ids: set[str] = set()
+    seen_hashes: set[str] = set()
+    unique: list[LabeledSample] = []
+    for s in samples:
+        if s.sample_id in seen_ids:
+            continue
+        h = normalized_text_hash(s.text)
+        if h in seen_hashes:
+            continue
+        seen_ids.add(s.sample_id)
+        seen_hashes.add(h)
+        unique.append(s)
+    return tuple(unique)
 
 
 def deterministic_order(
