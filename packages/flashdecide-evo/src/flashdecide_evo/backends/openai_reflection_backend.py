@@ -171,7 +171,11 @@ class OpenAICompatReflectionBackend(ReflectionBackend):
             "\"neg_false_trigger_cause\": str, \"proposed_clause_adjustment\": str}], "
             "\"revised_schema\": <TypedOptionSchema JSON>, \"rationale_summary\": str}. "
             "Never rename, add, or remove option keys; only revise instruction and "
-            "option descriptions."
+            "option descriptions. Generalize to domain-level decision criteria: "
+            "NEVER quote specific sample words, phrases, nicknames, or anecdotal "
+            "examples from the violation pairs, and keep each option description "
+            "concise (<= 45 Chinese characters or <= 30 English words) to preserve "
+            "low online inference latency."
         )
         user = json.dumps(
             {
@@ -210,7 +214,9 @@ class OpenAICompatReflectionBackend(ReflectionBackend):
             "\"rationale_summary\": str}. Keep parent_a's exact schema_id, "
             "option_keys, option_weights, readout, base_temperature, and "
             "temp_scale_factor; per option, synthesize or choose the more "
-            "discriminative parent description."
+            "discriminative parent description. Keep descriptions general (no "
+            "quoted sample-specific anecdotes) and concise (<= 45 Chinese "
+            "characters or <= 30 English words)."
         )
         user = json.dumps(
             {

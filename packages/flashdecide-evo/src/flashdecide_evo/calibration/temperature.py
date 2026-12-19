@@ -42,6 +42,7 @@ class LightweightTemperatureCalibrator:
         alpha_min: float = 0.5,
         alpha_max: float = 2.0,
         iterations: int = 40,
+        use_prod_prior_weights: bool = False,
     ) -> None:
         self.eval_prior = float(eval_prior)
         self.prod_prior = float(prod_prior)
@@ -49,6 +50,7 @@ class LightweightTemperatureCalibrator:
         self.alpha_min = float(alpha_min)
         self.alpha_max = float(alpha_max)
         self.iterations = int(iterations)
+        self.use_prod_prior_weights = bool(use_prod_prior_weights)
 
     # ------------------------------------------------------------------ #
     @staticmethod
@@ -81,8 +83,9 @@ class LightweightTemperatureCalibrator:
                 self._apply_softmax(res.raw_logits, keys, base_temp)
             )
             probs_refit.append(positive_mass)
+            fit_prior = self.prod_prior if self.use_prod_prior_weights else self.eval_prior
             weights.append(
-                self.prod_prior / n_pos if s.is_positive else (1.0 - self.prod_prior) / n_neg
+                fit_prior / n_pos if s.is_positive else (1.0 - fit_prior) / n_neg
             )
         if not probs_now:
             raise ValueError("No cached raw_logits available for the audit.")
