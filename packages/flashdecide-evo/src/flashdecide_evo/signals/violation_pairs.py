@@ -62,6 +62,17 @@ class ViolationPairExtractor:
         self.embedding_provider = embedding_provider or LightweightNGramEmbeddingProvider()
         self.enable_shared_sample_merge = bool(enable_shared_sample_merge)
         self.cluster_seed = int(cluster_seed)
+        self._cached_clusters: Dict[str, int] = {}
+
+    def fit_pool_clusters(self, pool_samples: Sequence[LabeledSample]) -> Dict[str, int]:
+        """Pre-fit stable semantic cluster IDs across the entire candidate pool."""
+        if not pool_samples or self.num_clusters <= 1:
+            self._cached_clusters = {s.sample_id: 0 for s in pool_samples}
+            return dict(self._cached_clusters)
+        vectors = self.embedding_provider.embed_texts([s.text for s in pool_samples])
+        labels = seeded_kmeans(vectors, num_clusters=self.num_clusters, seed=self.cluster_seed)
+        self._cached_clusters = {s.sample_id: int(lbl) for s, lbl in zip(pool_samples, labels)}
+        return dict(self._cached_clusters)
 
     # ------------------------------------------------------------------ #
     def extract(
@@ -141,6 +152,8 @@ class ViolationPairExtractor:
     def _cluster_assignments(self, samples: Sequence[LabeledSample]) -> Dict[str, int]:
         if self.num_clusters <= 1:
             return {s.sample_id: 0 for s in samples}
+        if self._cached_clusters and all(s.sample_id in self._cached_clusters for s in samples):
+            return {s.sample_id: self._cached_clusters[s.sample_id] for s in samples}
         vectors = self.embedding_provider.embed_texts([s.text for s in samples])
         labels = seeded_kmeans(vectors, num_clusters=self.num_clusters, seed=self.cluster_seed)
         return {s.sample_id: int(lbl) for s, lbl in zip(samples, labels)}
