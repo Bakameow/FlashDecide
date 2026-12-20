@@ -1,0 +1,329 @@
+{
+  "batches": [
+    {
+      "rows": 32,
+      "width": 175,
+      "tokens": 4391,
+      "min_cosine": 0.9999880194664001,
+      "max_abs": 0.25,
+      "mae": 0.0024515793193131685,
+      "ms": {
+        "dense": 27.322572326660158,
+        "pruned": 3.638265609741211
+      }
+    },
+    {
+      "rows": 32,
+      "width": 191,
+      "tokens": 4446,
+      "min_cosine": 0.9999884963035583,
+      "max_abs": 0.25,
+      "mae": 0.002313170814886689,
+      "ms": {
+        "dense": 29.61182403564453,
+        "pruned": 3.610214424133301
+      }
+    },
+    {
+      "rows": 32,
+      "width": 157,
+      "tokens": 4299,
+      "min_cosine": 0.9999874234199524,
+      "max_abs": 0.25,
+      "mae": 0.0020636555273085833,
+      "ms": {
+        "dense": 24.55889892578125,
+        "pruned": 3.5667966842651366
+      }
+    },
+    {
+      "rows": 32,
+      "width": 164,
+      "tokens": 4247,
+      "min_cosine": 0.9999922513961792,
+      "max_abs": 0.125,
+      "mae": 0.00198219227604568,
+      "ms": {
+        "dense": 25.803570556640626,
+        "pruned": 3.5388383865356445
+      }
+    }
+  ],
+  "checks": {
+    "last32": {
+      "max_error": 0.0019922246543584987,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 2,
+          "flips": 0
+        }
+      ]
+    },
+    "last16_last32": {
+      "max_error": 0.000634505901242699,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 1,
+          "flips": 0
+        }
+      ]
+    },
+    "mean16_last32": {
+      "max_error": 0.0005056313938634482,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 3,
+          "flips": 0
+        }
+      ]
+    },
+    "text16_last32": {
+      "max_error": 0.000494589831262604,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 0,
+          "flips": 0
+        }
+      ]
+    },
+    "mean24_last32": {
+      "max_error": 0.0005312148615507217,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 3,
+          "flips": 0
+        }
+      ]
+    },
+    "text24_last32": {
+      "max_error": 0.0008928125872474935,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 1,
+          "flips": 0
+        }
+      ]
+    },
+    "mean16_mean24_last32": {
+      "max_error": 0.000513785889126539,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 2,
+          "flips": 0
+        }
+      ]
+    },
+    "text16_text24_last32": {
+      "max_error": 0.001171367462876105,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 0,
+          "flips": 0
+        }
+      ]
+    },
+    "drop_mean32": {
+      "max_error": 0.0004429495687204299,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 2,
+          "flips": 0
+        }
+      ]
+    },
+    "replace_mean32": {
+      "max_error": 0.0011190265698289292,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 0,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 2,
+          "flips": 0
+        }
+      ]
+    },
+    "replace_text24": {
+      "max_error": 0.0011258494880747039,
+      "points": [
+        {
+          "prior": 0.001,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.005,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.01,
+          "calls": 1,
+          "flips": 0
+        },
+        {
+          "prior": 0.05,
+          "calls": 1,
+          "flips": 0
+        }
+      ]
+    }
+  }
+}
