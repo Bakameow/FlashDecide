@@ -1,0 +1,11 @@
+{
+  "post": "原帖（仅作背景）：",
+  "parent": "被回复评论（仅作背景）：",
+  "post_limit": 180,
+  "parent_limit": 120,
+  "roles": {
+    "owner": "当前评论者是原帖作者。",
+    "parent_owner": "被回复评论由原帖作者发布。",
+    "self_reply": "当前评论者在回复自己。"
+  }
+}
