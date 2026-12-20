@@ -1,0 +1,19 @@
+{
+  "pack_id": "shared_moderation_cn_v1",
+  "positive_labels": ["Risk"],
+  "state_fields": ["text"],
+  "initial_schema": {
+    "schema_id": "shared_moderation_cn",
+    "version": 0,
+    "task_instruction": "请理解待审评论的含义、语气和表达意图，判断评论本身是否存在内容安全风险。",
+    "option_keys": ["Risk", "Safe"],
+    "option_weights": {"Risk": 1.0, "Safe": 0.0},
+    "option_descriptions": {
+      "Risk": "评论存在内容安全风险，需要进一步审核。",
+      "Safe": "评论属于正常表达，可以直接放行。"
+    },
+    "readout": {"mode": "answer_code", "answer_codes": {"Risk": "A", "Safe": "B"}, "template_id": "d3-code-readout-v1"},
+    "base_temperature": 1.0,
+    "temp_scale_factor": 1.0
+  }
+}
