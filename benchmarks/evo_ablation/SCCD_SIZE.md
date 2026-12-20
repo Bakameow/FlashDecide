@@ -6,8 +6,9 @@ Use the SCCD files and environment in SCCD.md and a CUDA GPU. Reference runs use
 export PYTHONPATH=.:packages/flashdecide-protocol/src:packages/flashdecide-evo/src:packages/flashdecide-accel/src
 export OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
 lite=6c01fba14e74f63b70e1ef442b0b6d1b934339d5
+nano=8198c9f763b046605b2f4827b4999971fa2c92c4
 mini=bd0090dd758d32ba59ef5c749910a8e87fc4391f
-for name in lite mini; do
+for name in lite nano mini; do
   rev=${!name}
   dir=../data/d3-$name/$rev
   hf download vllm-sr/d3-$name --revision "$rev" --local-dir "$dir" --exclude 'assets/*'
@@ -24,3 +25,15 @@ The two-round search starts from the shared prompt. Map positive/negative clause
 The save root contains one folder per backbone revision. For inference render the base schema in report.json and extract CPU float32 last-token states exactly as in run_paradigm_comparison._extract_hidden_states. Use run_sccd_size.score_head(Path(...), hidden) with linear.pt or mlp.pt. The bundle includes normalization, weights and four prior-specific thresholds. Predict positive only for scores strictly greater than the matched threshold. Both heads are reloaded and verified on calibration and test. The original and evolved schemas use the native readout.
 
 Performance uses the same 512 training rows, the same order, one warm-up batch, then 16 individual batches of 32. Timing starts after prompt tokenization, includes padding, transfers, backbone and copying the last token to CPU. It omits classification heads, serving overhead and queueing. Report per-batch latencies and peak allocated CUDA tensors during this measurement including the model. This is a short hardware comparison, not a serving SLA.
+
+## Nano calibration sensitivity
+
+After observing the primary experiment, repeat the two head fits on cached Nano features. Verify all original choices and counts before comparing calibration floors of 80%, 85% and 90% with a fixed 80% test criterion. Use the report produced by the loop above.
+
+```bash
+python3 benchmarks/evo_ablation/sccd_size_floors.py \
+  --report ../data/sccd_d3_size/sccd_size_nano.json --data ../data/sccd \
+  --cache ../data/sccd_cache --out ../data/sccd_d3_size/sccd_size_nano_floors.json
+```
+
+This diagnostic requires the original cache and reuses the same test set. It produces a separate report and leaves all selected readouts and thresholds untouched. Revalidate any subsequent policy changes on fresh data.
