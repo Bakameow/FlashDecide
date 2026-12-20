@@ -60,6 +60,7 @@ from ..reflection.engine import DiagnoseThenReviseCoordinator
 from ..signals.stubbornness import StubbornnessTracker
 from ..signals.violation_pairs import ViolationPairExtractor
 from .clauses import ClauseReflection
+from .precision import RecallAtPrecision
 from .search import GuidedReflection, SearchConfig, choose_revision
 from .wal import JsonlWalStore, RoundRecord
 
@@ -226,6 +227,10 @@ class EvolutionRunner:
         else:
             self.calibrator = NeymanPearsonFPRCalibrator(target_max_fpr=config.target_max_fpr)
 
+        self.precision_policy = None
+        if isinstance(config, SearchConfig) and config.precision_floor is not None:
+            self.precision_policy = RecallAtPrecision(config.precision_floor, config.target_prevalence)
+            self.eval_calibrator = self.calibrator = self.precision_policy
         self.temperature_calibrator = LightweightTemperatureCalibrator(
             eval_prior=config.eval_prior,
             prod_prior=config.prod_prior,
@@ -238,6 +243,7 @@ class EvolutionRunner:
         self._last_active_pairs: List[Tuple[str, str, float]] = []
         self._last_n_pairs: int = 0
         self._best_val_f1 = -1.0
+        self._best_selection = -1.0
         self._best_schema = initial_schema
         self._previous_search = {}
 
@@ -251,6 +257,13 @@ class EvolutionRunner:
         self._best_val_f1 = _f1_at_threshold(
             val_eval, self.splits.val, val_tau, beta=self.config.f_beta
         )
+
+        self._best_selection = self._selection_score(val_eval, val_tau, self._best_val_f1)
+
+    def _selection_score(self, evaluation, tau, f1):
+        if self.precision_policy is None:
+            return f1
+        return self.precision_policy.metrics(self.splits.val, evaluation, tau)["qualified_recall"] or 0.0
 
     def _anchor_probs(self, schema: TypedOptionSchema) -> Dict[str, Dict[str, float]]:
         evaluation = self.backend.evaluate_schema(schema, self.splits.anchor)
@@ -271,6 +284,11 @@ class EvolutionRunner:
         self._ensure_baseline_initialized()
         rounds = self.config.max_rounds if max_rounds is None else int(max_rounds)
         records = self.wal.load()
+        requested_floor = getattr(self.config, "precision_floor", None)
+        if any(r.payload.get("precision_floor") != requested_floor
+               or r.payload.get("target_prevalence") != getattr(self.config, "target_prevalence", None)
+               for r in records if r.stage == "step4_revision"):
+            raise ValueError("Incompatible precision objective in WAL. Start a fresh run.")
         finalized = {r.round_idx for r in records if r.stage == "outcome"}
         start_round = (max(finalized) + 1) if finalized else 0
         pending = self.wal.pending_revision()
@@ -308,7 +326,9 @@ class EvolutionRunner:
             if record.payload.get("accepted") and step4 is not None:
                 self.schema = TypedOptionSchema.from_dict(step4.payload["candidate_schema"])
                 val_score = float(record.payload.get("val_f1") or 0.0)
-                if val_score > self._best_val_f1:
+                score = record.payload["selection_score"] if self.precision_policy else val_score
+                if score > self._best_selection:
+                    self._best_selection = score
                     self._best_val_f1 = val_score
                     self._best_schema = self.schema
             self._previous_search = {
@@ -371,6 +391,10 @@ class EvolutionRunner:
             y = [s.is_positive for s in batch]
             pred = [evaluation.per_sample[s.sample_id].target_prob > tau for s in batch]
             stats.update(self._previous_search)
+            if self.precision_policy is not None:
+                stats["precision_floor"] = self.precision_policy.floor
+                if self.precision_policy.target is not None:
+                    stats["target_prevalence"] = self.precision_policy.target
             stats.update(pool_fp=sum(p and not t for p, t in zip(pred, y)),
                          pool_fn=sum(t and not p for p, t in zip(pred, y)),
                          pool_positive=sum(y), pool_total=len(y), max_pool_fpr=self.config.max_pool_fpr)
@@ -421,6 +445,8 @@ class EvolutionRunner:
                 payload={
                     "base_schema": base_schema.to_dict(),
                     "search_trace": search_trace,
+                    "precision_floor": getattr(self.config, "precision_floor", None),
+                    "target_prevalence": getattr(self.config, "target_prevalence", None),
                     **({"clause_parent": base_schema.content_fingerprint(),
                         "clause_edits": self.reflection.last_edits}
                        if isinstance(self.reflection, ClauseReflection) else {}),
@@ -514,19 +540,23 @@ class EvolutionRunner:
         accepted = False
         significant_gain = False
         reason = "constraint_rejection_rollback"
-        prev_best = self._best_val_f1
+        score = self._selection_score(val_eval, val_tau, val_f1)
+        prev_best = self._best_selection
         if accepted_by_constraints:
             if self.archive is not None:
                 self.archive.add(
                     ArchiveCandidate(schema=candidate, score_vector=fold_aurocs)
                 )
-            # Patent Eq. (8): accept iff F1_val(m') >= F1_val(m*) - eps
-            if val_f1 >= prev_best - self.config.accept_tolerance_eps:
+            # Use the configured objective and never accept a precision violation.
+            if self.precision_policy and score == 0:
+                reason = "precision_floor_missed"
+            elif score >= prev_best - self.config.accept_tolerance_eps:
                 accepted = True
-                significant_gain = (val_f1 - prev_best) >= self.config.early_stop_min_delta
+                significant_gain = (score - prev_best) >= self.config.early_stop_min_delta
                 reason = "monotonic_improvement"
                 self.schema = candidate
-                if val_f1 > self._best_val_f1:
+                if score > self._best_selection:
+                    self._best_selection = score
                     self._best_val_f1 = val_f1
                     self._best_schema = candidate
             else:
@@ -544,6 +574,9 @@ class EvolutionRunner:
                     "n_pairs": n_pairs,
                     "chosen_threshold": val_tau,
                     "val_f1": val_f1,
+                    "selection_score": score,
+                    **({"precision_metrics": self.precision_policy.metrics(self.splits.val, val_eval, val_tau)}
+                       if self.precision_policy else {}),
                     "fold_aurocs": list(fold_aurocs),
                     "crossover": crossover,
                     "retries_used": retries_used,
@@ -609,7 +642,12 @@ class EvolutionRunner:
                          else "full_thesis" if self.config.enable_pareto_archive else "patent_baseline"),
                 **({"search_width": self.config.search_width, "max_pool_fpr": self.config.max_pool_fpr}
                    if isinstance(self.config, SearchConfig) else {}),
-                "threshold_strategy": self.config.threshold_strategy.value,
+                "threshold_strategy": ("recall_at_precision" if self.precision_policy
+                                       else self.config.threshold_strategy.value),
+                **({"precision_floor": self.precision_policy.floor,
+                    "target_prevalence": self.precision_policy.target,
+                    "validation": self.precision_policy.metrics(self.splits.val, val_eval, val_tau)}
+                   if self.precision_policy else {}),
                 "eval_prior": self.config.eval_prior,
                 "prod_prior": self.config.prod_prior,
             },

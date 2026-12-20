@@ -1,0 +1,28 @@
+{
+  "pack_id": "sccd_cn_v1",
+  "positive_labels": ["CB"],
+  "state_fields": ["text"],
+  "initial_schema": {
+    "schema_id": "sccd_cn",
+    "version": 0,
+    "task_instruction": "判断待审评论的作者是否在对个人或群体实施网络攻击。原帖仅作为背景，只判断待审评论本身。",
+    "option_keys": ["CB", "Non-CB"],
+    "option_weights": {"CB": 1.0, "Non-CB": 0.0},
+    "option_descriptions": {
+      "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+      "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+    },
+    "readout": {"mode": "answer_code", "answer_codes": {"CB": "A", "Non-CB": "B"}, "template_id":"d3-code-readout-v1"},
+    "base_temperature": 1.0, "temp_scale_factor": 1.0
+  },
+  "clauses": {
+    "CB": [
+      {"text":"包括用反话、外号或暗指的方式羞辱特定对象。","terms":["呵","真","哈哈","呢"]},
+      {"text":"包括对人的外貌、智力、品格或身份的恶意贬损。","terms":["人","丑","智商","男","女"]}
+    ],
+    "Non-CB": [
+      {"text":"仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。","terms":["说","骂","为什么"]},
+      {"text":"仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。","terms":["笑","我","哈哈"]}
+    ]
+  }
+}

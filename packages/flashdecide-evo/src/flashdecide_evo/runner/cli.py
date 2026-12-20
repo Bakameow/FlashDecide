@@ -27,6 +27,7 @@ from ..backends.openai_reflection_backend import (
 from ..config import EvolutionConfig
 from ..data.domain_loader import JevBenchJsonlLoader, JevBenchTaskSpec
 from ..data.pool import StratifiedPoolManager
+from ..data.splits import DatasetSplits, deduplicate_by_normalized_text, deterministic_order
 from .clauses import ClauseReflection
 from .engine import EvolutionRunner
 from .search import SearchConfig
@@ -69,14 +70,27 @@ def build_runner(
     schema = TypedOptionSchema.from_dict(pack["initial_schema"])
 
     manager = StratifiedPoolManager(seed=config.seed)
-    splits = manager.split_dataset(
-        samples,
-        round_idx=0,
-        pool_size=min(config.pool_size, max(8, len(samples) // 2)),
-        anchor_size=min(config.anchor_size, max(4, len(samples) // 8)),
-        num_val_folds=config.num_val_folds,
-        test_fraction=0.2,
-    )
+    if isinstance(config, SearchConfig) and config.precision_floor is not None:
+        # Precision depends on prevalence. Keep the observed mix instead of balancing the pool.
+        ordered = deduplicate_by_normalized_text(deterministic_order(samples, config.seed, "split"))
+        cut = max(1, len(ordered) // 5)
+        end = cut + min(config.pool_size, len(ordered) // 2)
+        pool = ordered[cut:end]
+        if len({row.is_positive for row in pool}) < 2 or end >= len(ordered):
+            raise ValueError("Need both labels in the unbalanced pool and a validation set")
+        splits = DatasetSplits(pool=pool, anchor=manager.extract_anchor(pool, anchor_size=config.anchor_size),
+                               val_folds=manager.stratified_val_folds(ordered[end:], num_folds=config.num_val_folds),
+                               test=ordered[:cut])
+        splits.assert_hygiene()
+    else:
+        splits = manager.split_dataset(
+            samples,
+            round_idx=0,
+            pool_size=min(config.pool_size, max(8, len(samples) // 2)),
+            anchor_size=min(config.anchor_size, max(4, len(samples) // 8)),
+            num_val_folds=config.num_val_folds,
+            test_fraction=0.2,
+        )
 
     if backend_kind == "mock":
         backend = DeterministicMockDecisionBackend()
@@ -132,6 +146,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--config", default="patent_baseline", choices=["patent_baseline", "full_thesis"])
     parser.add_argument("--search-width", type=int, default=0,
                         help="Enable pool-only edit search (0 off, 4 recommended)")
+    parser.add_argument("--target-prevalence", type=float, help="Expected violation fraction, e.g. 0.01")
+    parser.add_argument("--precision-floor", type=float,
+                        help="Maximize recall at a minimum empirical precision, e.g. 0.80. Uses natural splits.")
     parser.add_argument("--max-pool-fpr", type=float, default=1.0,
                         help="Reject edits exceeding this out-of-fold FPR on the adaptation pool")
     parser.add_argument("--wal", required=True)
@@ -166,11 +183,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.max_rounds is not None:
         config = type(config)(**{**config.__dict__, "max_rounds": args.max_rounds})
 
+    if args.target_prevalence is not None and args.precision_floor is None:
+        parser.error("--target-prevalence requires --precision-floor")
+    if args.precision_floor is not None:
+        if not 0 < args.precision_floor <= 1:
+            parser.error("--precision-floor must be in (0, 1]")
+        args.search_width = args.search_width or 4
     if args.max_pool_fpr != 1.0 and not args.search_width:
         parser.error("--max-pool-fpr requires --search-width")
     if args.search_width:
         config = SearchConfig(**config.__dict__, search_width=args.search_width,
-                              max_pool_fpr=args.max_pool_fpr)
+                              max_pool_fpr=args.max_pool_fpr, precision_floor=args.precision_floor,
+                              target_prevalence=args.target_prevalence)
     runner = build_runner(
         config=config,
         pack=pack,
