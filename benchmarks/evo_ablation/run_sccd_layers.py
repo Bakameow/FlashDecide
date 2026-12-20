@@ -60,7 +60,7 @@ def standardize(values):
     return {k: ((v - mu) / std.clamp_min(1e-6)).clamp(-8, 8) for k, v in u.items()}
 
 
-def predict(x, parts, kind, seed=42):
+def predict(x, parts, kind, seed=42, *, on_fit=None):
     import torch
     from torch import nn
 
@@ -106,6 +106,8 @@ def predict(x, parts, kind, seed=42):
             chosen = epoch
             state = {k: v.clone() for k, v in net.state_dict().items()}
     net.load_state_dict(state)
+    if on_fit is not None:
+        on_fit(net)
     with torch.no_grad():
         return {
             "rank": best,
