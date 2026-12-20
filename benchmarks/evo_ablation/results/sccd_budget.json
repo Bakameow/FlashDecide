@@ -1,0 +1,2443 @@
+{
+  "seed": 42,
+  "checkpoint": "bd0090dd758d32ba59ef5c749910a8e87fc4391f",
+  "batch": 32,
+  "selection_prior": 0.01,
+  "readout_max_error": 1.4021882159820365e-06,
+  "partitions": {
+    "train": {
+      "n": 4000,
+      "positive": 2000,
+      "posts": 332,
+      "key": "27d79e12c10f010ffccffdf727d3bcc9e88c411f61e598f540ae4966c347c782"
+    },
+    "val": {
+      "n": 1000,
+      "positive": 500,
+      "posts": 71,
+      "key": "cfef7d34b4a7b8487863f3ada74ad7c1d30307d0cf301c3c8a7c9cded78748b2"
+    },
+    "cal": {
+      "n": 5000,
+      "positive": 1428,
+      "posts": 127,
+      "key": "e44fb488a3c7096e21eeb9349b6337e265cc46191da4fe6eb2f99475f1398c94"
+    },
+    "test": {
+      "n": 5000,
+      "positive": 1320,
+      "posts": 138,
+      "key": "9bb5a308609f897266cde4a19d894d8a301d40c550fba59dc3d15f4913ab78d7"
+    }
+  },
+  "budgets": [
+    {
+      "budget": 100,
+      "evolution": {
+        "screen_n": 80,
+        "val_n": 20,
+        "train_n": 80,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          },
+          {
+            "CB": "包括对人的外貌、智力、品格或身份的恶意贬损。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.960625,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.625
+            },
+            {
+              "chars": 164,
+              "fingerprint": "baa8727e091cc523",
+              "pool_auc": 0.960625,
+              "pool_oof_fpr": 0.025,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.9575,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.575
+            },
+            {
+              "chars": 143,
+              "fingerprint": "48fe4d58562265f5",
+              "pool_auc": 0.96,
+              "pool_oof_fpr": 0.025,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ],
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.960625,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.625
+            },
+            {
+              "chars": 160,
+              "fingerprint": "c8b4d0672c18ff4a",
+              "pool_auc": 0.963125,
+              "pool_oof_fpr": 0.025,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 136,
+              "fingerprint": "ec945bb4971850ce",
+              "pool_auc": 0.963125,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.65
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.959375,
+              "pool_oof_fpr": 0.025,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ]
+        ],
+        "outcomes": [
+          "no_pool_improvement",
+          "monotonic_improvement"
+        ],
+        "schema": "70c3d80601dd4990",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+        },
+        "extra_model_rows": 500,
+        "incremental_seconds": 33.044518599053845
+      },
+      "probe_seconds": 0.0791349308565259,
+      "probe_step": 20,
+      "validation_rank": [
+        [
+          20,
+          0.6
+        ],
+        [
+          50,
+          0.6
+        ],
+        [
+          100,
+          0.6
+        ],
+        [
+          200,
+          0.6
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9999999998929235,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 7,
+            "fp": 0,
+            "fn": 1313,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.005303030303030303,
+            "met": true,
+            "qualified_recall": 0.005303030303030303,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.019160393918657585
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9999999998929235,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 7,
+            "fp": 0,
+            "fn": 1313,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.005303030303030303,
+            "met": true,
+            "qualified_recall": 0.005303030303030303,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.08930800166412425
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9999999998929235,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 7,
+            "fp": 0,
+            "fn": 1313,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.005303030303030303,
+            "met": true,
+            "qualified_recall": 0.005303030303030303,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.1646637688570698
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9999999913646715,
+          "cal": {
+            "n": 5000,
+            "tp": 188,
+            "fp": 6,
+            "fn": 1240,
+            "tn": 3566,
+            "precision": 0.9690721649484536,
+            "recall": 0.13165266106442577,
+            "met": true,
+            "qualified_recall": 0.13165266106442577,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8048824922572417
+          },
+          "test": {
+            "n": 5000,
+            "tp": 181,
+            "fp": 5,
+            "fn": 1139,
+            "tn": 3675,
+            "precision": 0.9731182795698925,
+            "recall": 0.13712121212121212,
+            "met": true,
+            "qualified_recall": 0.13712121212121212,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8415626421387781,
+            "tp_posts": 61,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8157147055942001
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8947185588564974,
+          "cal": {
+            "n": 5000,
+            "tp": 193,
+            "fp": 6,
+            "fn": 1235,
+            "tn": 3566,
+            "precision": 0.9698492462311558,
+            "recall": 0.13515406162464985,
+            "met": true,
+            "qualified_recall": 0.13515406162464985,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8089717292428431
+          },
+          "test": {
+            "n": 5000,
+            "tp": 179,
+            "fp": 4,
+            "fn": 1141,
+            "tn": 3676,
+            "precision": 0.9781420765027322,
+            "recall": 0.13560606060606062,
+            "met": true,
+            "qualified_recall": 0.13560606060606062,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8678330522765598,
+            "tp_posts": 62,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8400754986481661
+          }
+        }
+      ]
+    },
+    {
+      "budget": 300,
+      "evolution": {
+        "screen_n": 240,
+        "val_n": 60,
+        "train_n": 240,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          },
+          {
+            "CB": "包括对人的外貌、智力、品格或身份的恶意贬损。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.9176388888888889,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 164,
+              "fingerprint": "baa8727e091cc523",
+              "pool_auc": 0.9148611111111111,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.91625,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 143,
+              "fingerprint": "48fe4d58562265f5",
+              "pool_auc": 0.9156944444444445,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ],
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.9176388888888889,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 160,
+              "fingerprint": "c8b4d0672c18ff4a",
+              "pool_auc": 0.9180555555555555,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 136,
+              "fingerprint": "ec945bb4971850ce",
+              "pool_auc": 0.9161805555555556,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.9186805555555555,
+              "pool_oof_fpr": 0.008333333333333333,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ]
+        ],
+        "outcomes": [
+          "no_pool_improvement",
+          "no_pool_improvement"
+        ],
+        "schema": "70c3d80601dd4990",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+        },
+        "extra_model_rows": 960,
+        "incremental_seconds": 70.42227495205589
+      },
+      "probe_seconds": 0.08879273291677237,
+      "probe_step": 100,
+      "validation_rank": [
+        [
+          20,
+          0.5333333333333333
+        ],
+        [
+          50,
+          0.26666666666666666
+        ],
+        [
+          100,
+          0.6666666666666666
+        ],
+        [
+          200,
+          0.6666666666666666
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9998990104841785,
+          "cal": {
+            "n": 5000,
+            "tp": 3,
+            "fp": 0,
+            "fn": 1425,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0021008403361344537,
+            "met": true,
+            "qualified_recall": 0.0021008403361344537,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.01103944802759862
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9998990104841785,
+          "cal": {
+            "n": 5000,
+            "tp": 3,
+            "fp": 0,
+            "fn": 1425,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0021008403361344537,
+            "met": true,
+            "qualified_recall": 0.0021008403361344537,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.053064167267483774
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9998990104841785,
+          "cal": {
+            "n": 5000,
+            "tp": 3,
+            "fp": 0,
+            "fn": 1425,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0021008403361344537,
+            "met": true,
+            "qualified_recall": 0.0021008403361344537,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10123796423658872
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9803111893145098,
+          "cal": {
+            "n": 5000,
+            "tp": 185,
+            "fp": 6,
+            "fn": 1243,
+            "tn": 3566,
+            "precision": 0.9685863874345549,
+            "recall": 0.12955182072829133,
+            "met": true,
+            "qualified_recall": 0.12955182072829133,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8023438220909844
+          },
+          "test": {
+            "n": 5000,
+            "tp": 171,
+            "fp": 8,
+            "fn": 1149,
+            "tn": 3672,
+            "precision": 0.9553072625698324,
+            "recall": 0.12954545454545455,
+            "met": false,
+            "qualified_recall": null,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.7582417582417584,
+            "tp_posts": 60,
+            "fp_posts": 7,
+            "ppv_one_more_fp": 0.7360000000000001
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8947185588564974,
+          "cal": {
+            "n": 5000,
+            "tp": 193,
+            "fp": 6,
+            "fn": 1235,
+            "tn": 3566,
+            "precision": 0.9698492462311558,
+            "recall": 0.13515406162464985,
+            "met": true,
+            "qualified_recall": 0.13515406162464985,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8089717292428431
+          },
+          "test": {
+            "n": 5000,
+            "tp": 179,
+            "fp": 4,
+            "fn": 1141,
+            "tn": 3676,
+            "precision": 0.9781420765027322,
+            "recall": 0.13560606060606062,
+            "met": true,
+            "qualified_recall": 0.13560606060606062,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8678330522765598,
+            "tp_posts": 62,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8400754986481661
+          }
+        }
+      ]
+    },
+    {
+      "budget": 600,
+      "evolution": {
+        "screen_n": 320,
+        "val_n": 120,
+        "train_n": 480,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          },
+          {
+            "CB": "包括对人的外貌、智力、品格或身份的恶意贬损。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.8971484375000001,
+              "pool_oof_fpr": 0.01875,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.8976171875,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.8925390625,
+              "pool_oof_fpr": 0.01875,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.9003515625,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ],
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.8971484375000001,
+              "pool_oof_fpr": 0.01875,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 165,
+              "fingerprint": "732b3a9467f82425",
+              "pool_auc": 0.8955859375,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 136,
+              "fingerprint": "ec945bb4971850ce",
+              "pool_auc": 0.8961718750000001,
+              "pool_oof_fpr": 0.01875,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 143,
+              "fingerprint": "48fe4d58562265f5",
+              "pool_auc": 0.89453125,
+              "pool_oof_fpr": 0.01875,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ]
+        ],
+        "outcomes": [
+          "no_pool_improvement",
+          "no_pool_improvement"
+        ],
+        "schema": "70c3d80601dd4990",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+        },
+        "extra_model_rows": 960,
+        "incremental_seconds": 70.33105591195635
+      },
+      "probe_seconds": 0.10413412586785853,
+      "probe_step": 20,
+      "validation_rank": [
+        [
+          20,
+          0.5166666666666667
+        ],
+        [
+          50,
+          0.48333333333333334
+        ],
+        [
+          100,
+          0.5166666666666667
+        ],
+        [
+          200,
+          0.48333333333333334
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9999999998948619,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.013761330660843034
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9999999998948619,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.06546179023765475
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9999999998948619,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.12342366514623022
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9999999344456237,
+          "cal": {
+            "n": 5000,
+            "tp": 226,
+            "fp": 7,
+            "fn": 1202,
+            "tn": 3565,
+            "precision": 0.9699570815450643,
+            "recall": 0.15826330532212884,
+            "met": true,
+            "qualified_recall": 0.15826330532212884,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8095419556436244
+          },
+          "test": {
+            "n": 5000,
+            "tp": 213,
+            "fp": 9,
+            "fn": 1107,
+            "tn": 3671,
+            "precision": 0.9594594594594594,
+            "recall": 0.16136363636363638,
+            "met": false,
+            "qualified_recall": null,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.7764174491857838,
+            "tp_posts": 65,
+            "fp_posts": 5,
+            "ppv_one_more_fp": 0.7575968452795175
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8947185588564974,
+          "cal": {
+            "n": 5000,
+            "tp": 193,
+            "fp": 6,
+            "fn": 1235,
+            "tn": 3566,
+            "precision": 0.9698492462311558,
+            "recall": 0.13515406162464985,
+            "met": true,
+            "qualified_recall": 0.13515406162464985,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8089717292428431
+          },
+          "test": {
+            "n": 5000,
+            "tp": 179,
+            "fp": 4,
+            "fn": 1141,
+            "tn": 3676,
+            "precision": 0.9781420765027322,
+            "recall": 0.13560606060606062,
+            "met": true,
+            "qualified_recall": 0.13560606060606062,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8678330522765598,
+            "tp_posts": 62,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8400754986481661
+          }
+        }
+      ]
+    },
+    {
+      "budget": 1000,
+      "evolution": {
+        "screen_n": 320,
+        "val_n": 200,
+        "train_n": 800,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          },
+          {
+            "CB": "包括对人的外貌、智力、品格或身份的恶意贬损。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.855,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.859140625,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.1
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.8541015625,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.858828125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ],
+          [
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.859140625,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.1
+            },
+            {
+              "chars": 210,
+              "fingerprint": "ada3c9cf095002a0",
+              "pool_auc": 0.8541796875000001,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 181,
+              "fingerprint": "1e3fabefc97f5355",
+              "pool_auc": 0.8561328125000001,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 188,
+              "fingerprint": "fd6c7293a738f548",
+              "pool_auc": 0.8562890625,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.09375
+            }
+          ]
+        ],
+        "outcomes": [
+          "monotonic_improvement",
+          "no_pool_improvement"
+        ],
+        "schema": "70c3d80601dd4990",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+        },
+        "extra_model_rows": 1223,
+        "incremental_seconds": 94.5952149129007
+      },
+      "probe_seconds": 0.1182968991342932,
+      "probe_step": 20,
+      "validation_rank": [
+        [
+          20,
+          0.33
+        ],
+        [
+          50,
+          0.18
+        ],
+        [
+          100,
+          0.28
+        ],
+        [
+          200,
+          0.3
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9999999998444705,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.013761330660843034
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9999999998444705,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.06546179023765475
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9999999998444705,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1315,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.003787878787878788,
+            "met": true,
+            "qualified_recall": 0.003787878787878788,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.12342366514623022
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9999999264263982,
+          "cal": {
+            "n": 5000,
+            "tp": 226,
+            "fp": 7,
+            "fn": 1202,
+            "tn": 3565,
+            "precision": 0.9699570815450643,
+            "recall": 0.15826330532212884,
+            "met": true,
+            "qualified_recall": 0.15826330532212884,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8095419556436244
+          },
+          "test": {
+            "n": 5000,
+            "tp": 211,
+            "fp": 9,
+            "fn": 1109,
+            "tn": 3671,
+            "precision": 0.9590909090909091,
+            "recall": 0.15984848484848485,
+            "met": false,
+            "qualified_recall": null,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.7747754939133906,
+            "tp_posts": 63,
+            "fp_posts": 5,
+            "ppv_one_more_fp": 0.7558601355034654
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8947185588564974,
+          "cal": {
+            "n": 5000,
+            "tp": 193,
+            "fp": 6,
+            "fn": 1235,
+            "tn": 3566,
+            "precision": 0.9698492462311558,
+            "recall": 0.13515406162464985,
+            "met": true,
+            "qualified_recall": 0.13515406162464985,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8089717292428431
+          },
+          "test": {
+            "n": 5000,
+            "tp": 179,
+            "fp": 4,
+            "fn": 1141,
+            "tn": 3676,
+            "precision": 0.9781420765027322,
+            "recall": 0.13560606060606062,
+            "met": true,
+            "qualified_recall": 0.13560606060606062,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8678330522765598,
+            "tp_posts": 62,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8400754986481661
+          }
+        }
+      ]
+    },
+    {
+      "budget": 3000,
+      "evolution": {
+        "screen_n": 320,
+        "val_n": 600,
+        "train_n": 2400,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          },
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.7933203125,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.7978515625,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.7937109375,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.7967578125,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.09375
+            }
+          ],
+          [
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.7967578125,
+              "pool_oof_fpr": 0.0,
+              "pool_oof_recall_at_precision": 0.09375
+            },
+            {
+              "chars": 188,
+              "fingerprint": "fd6c7293a738f548",
+              "pool_auc": 0.79578125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.7978515625,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 167,
+              "fingerprint": "b06708e076032654",
+              "pool_auc": 0.7948828125,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ]
+        ],
+        "outcomes": [
+          "monotonic_improvement",
+          "no_pool_improvement"
+        ],
+        "schema": "7585e0add4e8ab42",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+        },
+        "extra_model_rows": 1020,
+        "incremental_seconds": 71.72524197213352
+      },
+      "probe_seconds": 0.1937902751378715,
+      "probe_step": 100,
+      "validation_rank": [
+        [
+          20,
+          0.25555555555555554
+        ],
+        [
+          50,
+          0.27
+        ],
+        [
+          100,
+          0.2722222222222222
+        ],
+        [
+          200,
+          0.27
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9987641224494824,
+          "cal": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1424,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0028011204481792717,
+            "met": true,
+            "qualified_recall": 0.0028011204481792717,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.01103944802759862
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9987641224494824,
+          "cal": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1424,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0028011204481792717,
+            "met": true,
+            "qualified_recall": 0.0028011204481792717,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.053064167267483774
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9987641224494824,
+          "cal": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1424,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0028011204481792717,
+            "met": true,
+            "qualified_recall": 0.0028011204481792717,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10123796423658872
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9694711762064991,
+          "cal": {
+            "n": 5000,
+            "tp": 213,
+            "fp": 7,
+            "fn": 1215,
+            "tn": 3565,
+            "precision": 0.9681818181818181,
+            "recall": 0.14915966386554622,
+            "met": true,
+            "qualified_recall": 0.14915966386554622,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8002398081534771
+          },
+          "test": {
+            "n": 5000,
+            "tp": 200,
+            "fp": 4,
+            "fn": 1120,
+            "tn": 3676,
+            "precision": 0.9803921568627451,
+            "recall": 0.15151515151515152,
+            "met": true,
+            "qualified_recall": 0.15151515151515152,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8800459154390661,
+            "tp_posts": 62,
+            "fp_posts": 3,
+            "ppv_one_more_fp": 0.854423032273044
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.992155771330527,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 7,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.992155771330527,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 7,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.992155771330527,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 7,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8691462029740866,
+          "cal": {
+            "n": 5000,
+            "tp": 217,
+            "fp": 7,
+            "fn": 1211,
+            "tn": 3565,
+            "precision": 0.96875,
+            "recall": 0.15196078431372548,
+            "met": true,
+            "qualified_recall": 0.15196078431372548,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8031973539140022
+          },
+          "test": {
+            "n": 5000,
+            "tp": 205,
+            "fp": 8,
+            "fn": 1115,
+            "tn": 3672,
+            "precision": 0.9624413145539906,
+            "recall": 0.1553030303030303,
+            "met": false,
+            "qualified_recall": null,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.7899145585525215,
+            "tp_posts": 65,
+            "fp_posts": 5,
+            "ppv_one_more_fp": 0.7697016691833652
+          }
+        }
+      ]
+    },
+    {
+      "budget": 5000,
+      "evolution": {
+        "screen_n": 320,
+        "val_n": 1000,
+        "train_n": 4000,
+        "edits": [
+          {
+            "CB": "包括用反话、外号或暗指的方式羞辱特定对象。",
+            "Non-CB": "仅表达负面情绪、自嘲或无明确贬损的玩笑也属此类。"
+          },
+          {
+            "CB": "包括对人的外貌、智力、品格或身份的恶意贬损。",
+            "Non-CB": "仅转述或反驳攻击、为受害者辩护且自身未攻击他人的也属此类。"
+          }
+        ],
+        "screens": [
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.7826953125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 159,
+              "fingerprint": "138ec861137de88c",
+              "pool_auc": 0.7874218749999999,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 135,
+              "fingerprint": "bff2a19cc39893fb",
+              "pool_auc": 0.7833984375,
+              "pool_oof_fpr": 0.0125,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 138,
+              "fingerprint": "7585e0add4e8ab42",
+              "pool_auc": 0.785234375,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ],
+          [
+            {
+              "chars": 114,
+              "fingerprint": "70c3d80601dd4990",
+              "pool_auc": 0.7826953125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 165,
+              "fingerprint": "732b3a9467f82425",
+              "pool_auc": 0.781015625,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 136,
+              "fingerprint": "ec945bb4971850ce",
+              "pool_auc": 0.78125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            },
+            {
+              "chars": 143,
+              "fingerprint": "48fe4d58562265f5",
+              "pool_auc": 0.780078125,
+              "pool_oof_fpr": 0.00625,
+              "pool_oof_recall_at_precision": 0.0
+            }
+          ]
+        ],
+        "outcomes": [
+          "no_pool_improvement",
+          "no_pool_improvement"
+        ],
+        "schema": "70c3d80601dd4990",
+        "descriptions": {
+          "CB": "针对个人或群体进行辱骂、羞辱、威胁、恶意嘲讽或歧视性贬低。",
+          "Non-CB": "正常讨论、质疑、表达不同意见或批评事件，没有对人或群体进行攻击。"
+        },
+        "extra_model_rows": 126,
+        "incremental_seconds": 8.358197791967541
+      },
+      "probe_seconds": 0.32266262802295387,
+      "probe_step": 200,
+      "validation_rank": [
+        [
+          20,
+          0.184
+        ],
+        [
+          50,
+          0.1956
+        ],
+        [
+          100,
+          0.2048
+        ],
+        [
+          200,
+          0.2388
+        ]
+      ],
+      "probe": [
+        {
+          "prior": 0.001,
+          "threshold": 0.99772404019337,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.01103944802759862
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.99772404019337,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.053064167267483774
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.99772404019337,
+          "cal": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1420,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.0056022408963585435,
+            "met": true,
+            "qualified_recall": 0.0056022408963585435,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1316,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.0030303030303030303,
+            "met": true,
+            "qualified_recall": 0.0030303030303030303,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 4,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10123796423658872
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.9769107888398036,
+          "cal": {
+            "n": 5000,
+            "tp": 185,
+            "fp": 6,
+            "fn": 1243,
+            "tn": 3566,
+            "precision": 0.9685863874345549,
+            "recall": 0.12955182072829133,
+            "met": true,
+            "qualified_recall": 0.12955182072829133,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8023438220909844
+          },
+          "test": {
+            "n": 5000,
+            "tp": 170,
+            "fp": 0,
+            "fn": 1150,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.12878787878787878,
+            "met": true,
+            "qualified_recall": 0.12878787878787878,
+            "target_prevalence": 0.05,
+            "projected_precision": 1.0,
+            "tp_posts": 58,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.9614557078748387
+          }
+        }
+      ],
+      "evolved": [
+        {
+          "prior": 0.001,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.001,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.021837818591816754
+          }
+        },
+        {
+          "prior": 0.005,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.005,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.10078050116390525
+          }
+        },
+        {
+          "prior": 0.01,
+          "threshold": 0.9934090829189682,
+          "cal": {
+            "n": 5000,
+            "tp": 6,
+            "fp": 0,
+            "fn": 1422,
+            "tn": 3572,
+            "precision": 1.0,
+            "recall": 0.004201680672268907,
+            "met": true,
+            "qualified_recall": 0.004201680672268907,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0
+          },
+          "test": {
+            "n": 5000,
+            "tp": 8,
+            "fp": 0,
+            "fn": 1312,
+            "tn": 3680,
+            "precision": 1.0,
+            "recall": 0.006060606060606061,
+            "met": true,
+            "qualified_recall": 0.006060606060606061,
+            "target_prevalence": 0.01,
+            "projected_precision": 1.0,
+            "tp_posts": 6,
+            "fp_posts": 0,
+            "ppv_one_more_fp": 0.18386210342243317
+          }
+        },
+        {
+          "prior": 0.05,
+          "threshold": 0.8947185588564974,
+          "cal": {
+            "n": 5000,
+            "tp": 193,
+            "fp": 6,
+            "fn": 1235,
+            "tn": 3566,
+            "precision": 0.9698492462311558,
+            "recall": 0.13515406162464985,
+            "met": true,
+            "qualified_recall": 0.13515406162464985,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8089717292428431
+          },
+          "test": {
+            "n": 5000,
+            "tp": 179,
+            "fp": 4,
+            "fn": 1141,
+            "tn": 3676,
+            "precision": 0.9781420765027322,
+            "recall": 0.13560606060606062,
+            "met": true,
+            "qualified_recall": 0.13560606060606062,
+            "target_prevalence": 0.05,
+            "projected_precision": 0.8678330522765598,
+            "tp_posts": 62,
+            "fp_posts": 4,
+            "ppv_one_more_fp": 0.8400754986481661
+          }
+        }
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "prior": 0.001,
+      "threshold": 0.9934090829189682,
+      "cal": {
+        "n": 5000,
+        "tp": 6,
+        "fp": 0,
+        "fn": 1422,
+        "tn": 3572,
+        "precision": 1.0,
+        "recall": 0.004201680672268907,
+        "met": true,
+        "qualified_recall": 0.004201680672268907,
+        "target_prevalence": 0.001,
+        "projected_precision": 1.0
+      },
+      "test": {
+        "n": 5000,
+        "tp": 8,
+        "fp": 0,
+        "fn": 1312,
+        "tn": 3680,
+        "precision": 1.0,
+        "recall": 0.006060606060606061,
+        "met": true,
+        "qualified_recall": 0.006060606060606061,
+        "target_prevalence": 0.001,
+        "projected_precision": 1.0,
+        "tp_posts": 6,
+        "fp_posts": 0,
+        "ppv_one_more_fp": 0.021837818591816754
+      }
+    },
+    {
+      "prior": 0.005,
+      "threshold": 0.9934090829189682,
+      "cal": {
+        "n": 5000,
+        "tp": 6,
+        "fp": 0,
+        "fn": 1422,
+        "tn": 3572,
+        "precision": 1.0,
+        "recall": 0.004201680672268907,
+        "met": true,
+        "qualified_recall": 0.004201680672268907,
+        "target_prevalence": 0.005,
+        "projected_precision": 1.0
+      },
+      "test": {
+        "n": 5000,
+        "tp": 8,
+        "fp": 0,
+        "fn": 1312,
+        "tn": 3680,
+        "precision": 1.0,
+        "recall": 0.006060606060606061,
+        "met": true,
+        "qualified_recall": 0.006060606060606061,
+        "target_prevalence": 0.005,
+        "projected_precision": 1.0,
+        "tp_posts": 6,
+        "fp_posts": 0,
+        "ppv_one_more_fp": 0.10078050116390525
+      }
+    },
+    {
+      "prior": 0.01,
+      "threshold": 0.9934090829189682,
+      "cal": {
+        "n": 5000,
+        "tp": 6,
+        "fp": 0,
+        "fn": 1422,
+        "tn": 3572,
+        "precision": 1.0,
+        "recall": 0.004201680672268907,
+        "met": true,
+        "qualified_recall": 0.004201680672268907,
+        "target_prevalence": 0.01,
+        "projected_precision": 1.0
+      },
+      "test": {
+        "n": 5000,
+        "tp": 8,
+        "fp": 0,
+        "fn": 1312,
+        "tn": 3680,
+        "precision": 1.0,
+        "recall": 0.006060606060606061,
+        "met": true,
+        "qualified_recall": 0.006060606060606061,
+        "target_prevalence": 0.01,
+        "projected_precision": 1.0,
+        "tp_posts": 6,
+        "fp_posts": 0,
+        "ppv_one_more_fp": 0.18386210342243317
+      }
+    },
+    {
+      "prior": 0.05,
+      "threshold": 0.8947185588564974,
+      "cal": {
+        "n": 5000,
+        "tp": 193,
+        "fp": 6,
+        "fn": 1235,
+        "tn": 3566,
+        "precision": 0.9698492462311558,
+        "recall": 0.13515406162464985,
+        "met": true,
+        "qualified_recall": 0.13515406162464985,
+        "target_prevalence": 0.05,
+        "projected_precision": 0.8089717292428431
+      },
+      "test": {
+        "n": 5000,
+        "tp": 179,
+        "fp": 4,
+        "fn": 1141,
+        "tn": 3676,
+        "precision": 0.9781420765027322,
+        "recall": 0.13560606060606062,
+        "met": true,
+        "qualified_recall": 0.13560606060606062,
+        "target_prevalence": 0.05,
+        "projected_precision": 0.8678330522765598,
+        "tp_posts": 62,
+        "fp_posts": 4,
+        "ppv_one_more_fp": 0.8400754986481661
+      }
+    }
+  ]
+}

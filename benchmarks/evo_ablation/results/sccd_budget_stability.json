@@ -1,0 +1,547 @@
+{
+  "draws": 2000,
+  "posts": 138,
+  "seed": 42,
+  "budgets": {
+    "100": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0014829247463943138,
+            0.010630052796119335
+          ],
+          "fraction_met": 0.999
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0036127167630057803,
+          0.0016600632814776765
+        ],
+        "fraction_both_met": 0.997
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0014829247463943138,
+            0.010630052796119335
+          ],
+          "fraction_met": 0.999
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0036127167630057803,
+          0.0016600632814776765
+        ],
+        "fraction_both_met": 0.997
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0014829247463943138,
+            0.010630052796119335
+          ],
+          "fraction_met": 0.999
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0036127167630057803,
+          0.0016600632814776765
+        ],
+        "fraction_both_met": 0.997
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.1087431256754749,
+            0.16407599309153714
+          ],
+          "fraction_met": 0.883
+        },
+        "probe": {
+          "recall_interval": [
+            0.10949793569458507,
+            0.16531484139906674
+          ],
+          "fraction_met": 0.7565
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.009359828227033462,
+          0.011650768490475218
+        ],
+        "fraction_both_met": 0.733
+      }
+    ],
+    "300": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0073591039447148425,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0073591039447148425,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.0073591039447148425,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.1087431256754749,
+            0.16407599309153714
+          ],
+          "fraction_met": 0.883
+        },
+        "probe": {
+          "recall_interval": [
+            0.10176895376010421,
+            0.15842239564409605
+          ],
+          "fraction_met": 0.3065
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.026956936913007774,
+          0.012617503067697548
+        ],
+        "fraction_both_met": 0.3065
+      }
+    ],
+    "600": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.1087431256754749,
+            0.16407599309153714
+          ],
+          "fraction_met": 0.883
+        },
+        "probe": {
+          "recall_interval": [
+            0.13058429537881594,
+            0.19040865163227338
+          ],
+          "fraction_met": 0.4465
+        },
+        "raw_recall_probe_minus_evolved": [
+          0.016740943351418205,
+          0.03522666687574485
+        ],
+        "fraction_both_met": 0.446
+      }
+    ],
+    "1000": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006977398517060678,
+            0.008203017379134018
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006299848938418889,
+          0.0
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.1087431256754749,
+            0.16407599309153714
+          ],
+          "fraction_met": 0.883
+        },
+        "probe": {
+          "recall_interval": [
+            0.12909155193327854,
+            0.18919669113969628
+          ],
+          "fraction_met": 0.444
+        },
+        "raw_recall_probe_minus_evolved": [
+          0.014139902894848214,
+          0.034687982518123044
+        ],
+        "fraction_both_met": 0.4435
+      }
+    ],
+    "3000": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0019649627854688434,
+            0.011173288429676378
+          ],
+          "fraction_met": 0.9995
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006324920583942534,
+          -0.0006977398517060684
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0019649627854688434,
+            0.011173288429676378
+          ],
+          "fraction_met": 0.9995
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006324920583942534,
+          -0.0006977398517060684
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0019649627854688434,
+            0.011173288429676378
+          ],
+          "fraction_met": 0.9995
+        },
+        "probe": {
+          "recall_interval": [
+            0.0006666223404255319,
+            0.006273107149424616
+          ],
+          "fraction_met": 0.985
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.006324920583942534,
+          -0.0006977398517060684
+        ],
+        "fraction_both_met": 0.985
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.12589113310363492,
+            0.1855258040306094
+          ],
+          "fraction_met": 0.5105
+        },
+        "probe": {
+          "recall_interval": [
+            0.12020734274832635,
+            0.1816032773506745
+          ],
+          "fraction_met": 0.896
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.021570629605030374,
+          0.013925212913736303
+        ],
+        "fraction_both_met": 0.5085
+      }
+    ],
+    "5000": [
+      {
+        "prior": 0.001,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0007046721112974852,
+            0.006498341698218426
+          ],
+          "fraction_met": 0.9885
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.007582299674239336,
+          0.0008059489362370097
+        ],
+        "fraction_both_met": 0.986
+      },
+      {
+        "prior": 0.005,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0007046721112974852,
+            0.006498341698218426
+          ],
+          "fraction_met": 0.9885
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.007582299674239336,
+          0.0008059489362370097
+        ],
+        "fraction_both_met": 0.986
+      },
+      {
+        "prior": 0.01,
+        "evolved": {
+          "recall_interval": [
+            0.0014779793780170117,
+            0.012003871561183498
+          ],
+          "fraction_met": 0.997
+        },
+        "probe": {
+          "recall_interval": [
+            0.0007046721112974852,
+            0.006498341698218426
+          ],
+          "fraction_met": 0.9885
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.007582299674239336,
+          0.0008059489362370097
+        ],
+        "fraction_both_met": 0.986
+      },
+      {
+        "prior": 0.05,
+        "evolved": {
+          "recall_interval": [
+            0.1087431256754749,
+            0.16407599309153714
+          ],
+          "fraction_met": 0.883
+        },
+        "probe": {
+          "recall_interval": [
+            0.10102564715824384,
+            0.15580690951257545
+          ],
+          "fraction_met": 1.0
+        },
+        "raw_recall_probe_minus_evolved": [
+          -0.02931164660958112,
+          0.014149229701097646
+        ],
+        "fraction_both_met": 0.883
+      }
+    ]
+  }
+}
